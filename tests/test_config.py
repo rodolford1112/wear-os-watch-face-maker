@@ -2,8 +2,9 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from wristsmith import config, options
+from wristsmith import cli, config, options
 from wristsmith.i18n import UserError
 
 ROOT = Path(__file__).parent.parent
@@ -66,6 +67,14 @@ class Files(unittest.TestCase):
     def test_documentation_is_current(self):
         written = (ROOT / "docs/options.md").read_text("utf-8").strip()
         self.assertEqual(written, options.markdown_table().strip(), "run: python docs/generate.py")
+
+
+class DoubleClickTest(unittest.TestCase):
+    def test_portable_program_opens_the_editor_by_itself(self):
+        with mock.patch("wristsmith.editor.run") as run, mock.patch("sys.argv", ["Wristsmith.exe"]), \
+                mock.patch("sys.frozen", True, create=True):
+            self.assertEqual(cli.main(), 0)
+        run.assert_called_once()
 
 
 if __name__ == "__main__":

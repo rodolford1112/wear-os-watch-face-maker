@@ -33,7 +33,7 @@ async function ask(path, body, signal) {
   const options = { headers: { 'X-Wristsmith': '1', 'X-Language': language }, signal };
   if (body !== undefined) Object.assign(options, { method: 'POST', body: body instanceof Blob ? body : JSON.stringify(body) });
   const response = await fetch(path, options).catch(e => {
-    throw e.name === 'AbortError' ? e : new Error(t('The editor was closed in the terminal. Open it again with: python -m wristsmith editor'));
+    throw e.name === 'AbortError' ? e : new Error(t('The editor was closed. Open the program again.'));
   });
   const data = await response.json();
   if (data.error) throw new Error(data.error);

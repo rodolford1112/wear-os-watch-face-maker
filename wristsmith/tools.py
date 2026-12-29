@@ -16,6 +16,8 @@ from .i18n import UserError
 
 GOOGLE = "https://dl.google.com/android/repository/"
 VALIDATOR = "https://github.com/google/watchface/releases/download/latest/wff-validator.jar"
+# What people type to run the program: the .exe has no Python around it.
+COMMAND = "Wristsmith.exe" if getattr(sys, "frozen", False) else "python -m wristsmith"
 LICENSE = "https://developer.android.com/studio/terms"
 
 # SHA-1 sums published by Google in repository2-3.xml.
@@ -75,7 +77,7 @@ def locate() -> Tools:
             validator if validator.is_file() else None)
         if all(p.is_file() for p in (found.aapt2, found.zipalign, found.apksigner, found.android)):
             return found
-    raise UserError("The Android tools are missing. Run: python -m wristsmith setup")
+    raise UserError("The Android tools are missing. Run: {command} setup", command=COMMAND)
 
 
 def adb() -> Path:
@@ -87,7 +89,7 @@ def adb() -> Path:
     for path in candidates:
         if path.is_file():
             return path
-    raise UserError("Could not find adb. Run: python -m wristsmith setup")
+    raise UserError("Could not find adb. Run: {command} setup", command=COMMAND)
 
 
 def java(program: str = "java") -> str:
