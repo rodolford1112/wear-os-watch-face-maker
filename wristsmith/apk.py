@@ -38,10 +38,10 @@ def signing_key() -> tuple[Path, Path]:
         return key, password
 
 
-def _validate(tools: Tools, xml: Path) -> None:
+def _validate(tools: Tools, xml: Path, version: int) -> None:
     if not tools.validator:
         return
-    out = run(java(), "-jar", tools.validator, "1", xml)
+    out = run(java(), "-jar", tools.validator, version, xml)
     if "PASSED" not in out:
         raise UserError("Google's validator refused the XML:\n{detail}", detail=out.strip())
 
@@ -55,7 +55,7 @@ def build(m: Dial, output: Path) -> Path:
     with tempfile.TemporaryDirectory(prefix="wristsmith-") as temporary:
         folder = Path(temporary)
         wff.export(m, folder)
-        _validate(tools, folder / "res/raw/watchface.xml")
+        _validate(tools, folder / "res/raw/watchface.xml", wff.version(m))
         run(tools.aapt2, "compile", "--dir", folder / "res", "-o", folder / "res.zip")
         run(tools.aapt2, "link", "-I", tools.android, "--manifest", folder / "AndroidManifest.xml",
             "-o", folder / "raw.apk", folder / "res.zip")

@@ -110,6 +110,7 @@ SECTIONS: dict[str, tuple[Option, ...]] = {
         _choice("type", "hands", ("hands", "digital", "both"), "How to show the time."),
         Option("font", "font", "anton", "Font of the digital time: one from the list or the path of a .ttf."),
         _num("size", 56, 20, 170, "Height of the digits."),
+        _num("x", 240, 20, 460, "Horizontal center of the digital time."),
         _num("y", 112, 20, 460, "Vertical center of the digital time."),
         _choice("finish", "chrome", FINISHES, "Finish of the digits."),
         _color("color", "#f6cd50", "Color of the digits."),
@@ -150,6 +151,7 @@ SECTIONS: dict[str, tuple[Option, ...]] = {
         _switch("battery", True, "Shows the battery."),
         _switch("steps", False, "Shows the steps of the day."),
         Option("steps_text", "text", "steps", "Word after the number of steps. Can be empty."),
+        _num("x", 240, 20, 460, "Horizontal center of the information."),
         _num("y", 417, 20, 460, "Vertical center of the information."),
         _num("gap", 8, 0, 200, "Space between the items. Increase it to fit the 6 in the middle."),
         _color("color", "#ffe9b0", "Color of the text."),
@@ -159,18 +161,19 @@ SECTIONS: dict[str, tuple[Option, ...]] = {
     "ambient": (
         _num("art", 0.22, 0.0, 1.0, "Brightness of the artwork on the always-on screen."),
         _num("time", 0.65, 0.1, 1.0, "Brightness of the time on the always-on screen."),
+        _num("widgets", 0.35, 0.0, 1.0, "Brightness of the widgets on the always-on screen."),
     ),
 }
 
 
-def defaults() -> dict[str, dict[str, Any]]:
-    return {
+def defaults() -> dict[str, Any]:
+    return {**{
         section: {o.name: dict(o.default) if isinstance(o.default, dict) else o.default for o in options}
         for section, options in SECTIONS.items()
-    }
+    }, "widgets": []}
 
 
-def _similar(name: str, valid) -> UserError | None:
+def similar(name: str, valid) -> UserError | None:
     close = difflib.get_close_matches(name, list(valid), 1)
     return UserError('Did you mean "{name}"?', name=close[0]) if close else None
 
@@ -195,10 +198,10 @@ def check_value(section: str, option: Option, value: Any) -> Any:
     if option.type == "color" and not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
         raise UserError('{where}: write the color as "#rrggbb" (got {value}).', where=where, value=repr(value))
     if option.type == "choice" and value not in option.choices:
-        raise UserError("{where}: choose one of {choices}.", _similar(value, option.choices),
+        raise UserError("{where}: choose one of {choices}.", similar(value, option.choices),
                         where=where, choices=", ".join(option.choices))
     if option.type == "font" and value not in FONTS and not value.lower().endswith((".ttf", ".otf")):
-        raise UserError("{where}: unknown font {value}.", _similar(value, FONTS), where=where, value=repr(value))
+        raise UserError("{where}: unknown font {value}.", similar(value, FONTS), where=where, value=repr(value))
     return value
 
 
@@ -215,18 +218,23 @@ def _check_positions(where: str, value: Any) -> dict[str, list[int]]:
     return checked
 
 
-def check(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def check(data: dict[str, Any]) -> dict[str, Any]:
     """Fill in the missing values and refuse whatever does not exist."""
+    from . import widgets  # it needs the types declared here
+
     cfg = defaults()
     for section, values in data.items():
+        if section == "widgets":
+            cfg["widgets"] = widgets.check(values)
+            continue
         if section not in SECTIONS:
-            raise UserError("Unknown section: [{section}].", _similar(section, SECTIONS), section=section)
+            raise UserError("Unknown section: [{section}].", similar(section, (*SECTIONS, "widgets")), section=section)
         if not isinstance(values, dict):
             raise UserError("[{section}] must be a section, with options inside.", section=section)
         by_name = {o.name: o for o in SECTIONS[section]}
         for name, value in values.items():
             if name not in by_name:
-                raise UserError("[{section}] has no option {name}.", _similar(name, by_name), section=section, name=repr(name))
+                raise UserError("[{section}] has no option {name}.", similar(name, by_name), section=section, name=repr(name))
             cfg[section][name] = check_value(section, by_name[name], value)
     general = cfg["general"]
     if not re.fullmatch(r"[a-z][a-z0-9_]{0,60}", general["id"]):
@@ -238,14 +246,30 @@ def check(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return cfg
 
 
+def widgets_intro(widgets) -> list[str]:
+    lines = [
+        "## Widgets", "",
+        "Add as many as you like (up to 24), each under its own `[[widgets]]` line:", "",
+        "```toml", "[[widgets]]", 'kind = "heart_rate"', 'style = "ring"', "x = 128", "y = 240", 'color = "#ff5a5f"', "```", "",
+        "| Kind | Styles | Needs |", "|---|---|---|"]
+    for name, kind in widgets.KINDS.items():
+        needs = "an app on the watch" if kind.provider else "Wear OS 5" if kind.version > 1 else ""
+        lines.append(f"| `{name}` | {', '.join(f'`{s}`' for s in kind.styles)} | {needs} |")
+    return [*lines, "", "`size`, `opacity` and the colors start with different values depending on the style.", ""]
+
+
 def markdown_table() -> str:
     """Contents of docs/options.md."""
+    from . import widgets
+
     lines = [
         "# Options", "",
         "This page is generated by the program itself (`python -m wristsmith options`).",
         "The screen is 480 × 480 and its center is at (240, 240).", "",
     ]
-    for section, options in SECTIONS.items():
+    for section, options in (*SECTIONS.items(), ("[widgets]", widgets.OPTIONS)):
+        if section == "[widgets]":
+            lines += widgets_intro(widgets)
         lines += [f"## `[{section}]`", "", "| Option | Default | Values | What it does |", "|---|---|---|---|"]
         for o in options:
             if o.type in ("number", "integer"):

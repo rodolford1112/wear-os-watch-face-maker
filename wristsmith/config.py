@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .i18n import UserError
+from . import widgets
 from .options import SECTIONS, check
 
 FILES = (("art", "file"), ("background", "image"), ("time", "font"), ("numerals", "font"))
@@ -98,4 +99,9 @@ def dump(cfg: dict[str, dict[str, Any]]) -> str:
         ]
         if lines:
             parts.append(f"[{section}]\n" + "\n".join(lines))
+    for item in cfg["widgets"]:
+        usual = widgets.defaults(item["kind"], item["style"])
+        lines = [f"{name} = {_toml_value(value)}" for name, value in item.items()
+                 if name in ("kind", "style", "x", "y") or value != usual[name]]
+        parts.append("[[widgets]]\n" + "\n".join(lines))
     return "\n\n".join(parts) + "\n"

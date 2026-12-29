@@ -66,6 +66,7 @@ The screen is 480 × 480 and its center is at (240, 240).
 | `type` | `hands` | `hands`, `digital`, `both` | How to show the time. |
 | `font` | `anton` | `anton`, `audiowide`, `bangers`, `bungee`, `cinzel`, `limelight`, `orbitron`, `pirata`, `pixel`, `rajdhani`, `russo`, `rye`, `gothic`, `marker`, `brush`, `round` or a `.ttf` | Font of the digital time: one from the list or the path of a .ttf. |
 | `size` | `56` | 20 to 170 | Height of the digits. |
+| `x` | `240` | 20 to 460 | Horizontal center of the digital time. |
 | `y` | `112` | 20 to 460 | Vertical center of the digital time. |
 | `finish` | `chrome` | `plain`, `metal`, `chrome`, `hollow`, `striped`, `neon`, `holo`, `stars` | Finish of the digits. |
 | `color` | `#f6cd50` | `#rrggbb` | Color of the digits. |
@@ -115,6 +116,7 @@ The screen is 480 × 480 and its center is at (240, 240).
 | `battery` | `true` | `true`, `false` | Shows the battery. |
 | `steps` | `false` | `true`, `false` | Shows the steps of the day. |
 | `steps_text` | `steps` | text | Word after the number of steps. Can be empty. |
+| `x` | `240` | 20 to 460 | Horizontal center of the information. |
 | `y` | `417` | 20 to 460 | Vertical center of the information. |
 | `gap` | `8` | 0 to 200 | Space between the items. Increase it to fit the 6 in the middle. |
 | `color` | `#ffe9b0` | `#rrggbb` | Color of the text. |
@@ -127,3 +129,69 @@ The screen is 480 × 480 and its center is at (240, 240).
 |---|---|---|---|
 | `art` | `0.22` | 0 to 1 | Brightness of the artwork on the always-on screen. |
 | `time` | `0.65` | 0.1 to 1 | Brightness of the time on the always-on screen. |
+| `widgets` | `0.35` | 0 to 1 | Brightness of the widgets on the always-on screen. |
+
+## Widgets
+
+Add as many as you like (up to 24), each under its own `[[widgets]]` line:
+
+```toml
+[[widgets]]
+kind = "heart_rate"
+style = "ring"
+x = 128
+y = 240
+color = "#ff5a5f"
+```
+
+| Kind | Styles | Needs |
+|---|---|---|
+| `heart_rate` | `ring`, `dial`, `bar`, `pill`, `text` |  |
+| `steps` | `ring`, `dial`, `bar`, `pill`, `text` |  |
+| `step_goal` | `pill`, `text` |  |
+| `battery` | `ring`, `dial`, `bar`, `pill`, `text` |  |
+| `battery_temperature` | `ring`, `dial`, `bar`, `pill`, `text` |  |
+| `notifications` | `pill`, `text` |  |
+| `date` | `pill`, `text`, `window` |  |
+| `full_date` | `pill`, `text`, `window` |  |
+| `weekday` | `dial`, `window`, `pill`, `text` |  |
+| `day` | `dial`, `window`, `pill`, `text` |  |
+| `month` | `dial`, `window`, `pill`, `text` |  |
+| `year` | `pill`, `text`, `window` |  |
+| `week` | `dial`, `window`, `pill`, `text` |  |
+| `day_of_year` | `ring`, `dial`, `window`, `pill`, `text` |  |
+| `moon` | `moon`, `text` |  |
+| `seconds` | `dial`, `ring`, `pill`, `text` |  |
+| `hour_24` | `dial` |  |
+| `am_pm` | `pill`, `text`, `window` |  |
+| `time_zone` | `pill`, `text`, `window` |  |
+| `temperature` | `pill`, `text` | Wear OS 5 |
+| `weather` | `pill`, `text` | Wear OS 5 |
+| `high_low` | `pill`, `text` | Wear OS 5 |
+| `rain` | `ring`, `dial`, `bar`, `pill`, `text` | Wear OS 5 |
+| `uv` | `ring`, `dial`, `bar`, `pill`, `text` | Wear OS 5 |
+| `next_event` | `slot` | an app on the watch |
+| `sunrise_sunset` | `slot` | an app on the watch |
+| `world_clock` | `slot` | an app on the watch |
+| `app_shortcut` | `slot` | an app on the watch |
+| `favorite_contact` | `slot` | an app on the watch |
+| `any_app` | `slot` | an app on the watch |
+
+`size`, `opacity` and the colors start with different values depending on the style.
+
+## `[[widgets]]`
+
+| Option | Default | Values | What it does |
+|---|---|---|---|
+| `kind` |  | `heart_rate`, `steps`, `step_goal`, `battery`, `battery_temperature`, `notifications`, `date`, `full_date`, `weekday`, `day`, `month`, `year`, `week`, `day_of_year`, `moon`, `seconds`, `hour_24`, `am_pm`, `time_zone`, `temperature`, `weather`, `high_low`, `rain`, `uv`, `next_event`, `sunrise_sunset`, `world_clock`, `app_shortcut`, `favorite_contact`, `any_app` | What the widget shows. |
+| `style` |  | `ring`, `dial`, `bar`, `pill`, `text`, `window`, `moon`, `slot` | How it is drawn. Each kind has its own styles. |
+| `x` | `240` | 0 to 480 | Horizontal center. |
+| `y` | `240` | 0 to 480 | Vertical center. |
+| `size` | `0` | 12 to 480 | Diameter, length of the bar or height of the text, depending on the style. |
+| `color` | `#ffb640` | `#rrggbb` | Color of the needle, the ring and the icon. |
+| `text_color` | `#f4efe2` | `#rrggbb` | Color of the text and the marks. |
+| `background` | `#14161c` | `#rrggbb` | Color behind the widget. |
+| `opacity` | `0.85` | 0 to 1 | Opacity of the background. 0 removes it. |
+| `icon` | `true` | `true`, `false` | Shows the small drawing. |
+| `label` |  | text | Short text of your own, such as BPM. |
+| `names` |  | text | Your own marks for the dial, separated by commas. Example: DOM, SEG, TER… |

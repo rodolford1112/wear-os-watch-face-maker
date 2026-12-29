@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image
 
-from . import apk, backgrounds, config, engine, hands, lettering, options, preview, watch, wff
+from . import apk, backgrounds, config, engine, hands, lettering, options, preview, watch, wff, widgets
 from .i18n import LANGUAGES, UserError, catalog, translate
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
@@ -46,6 +46,12 @@ def sample(kind: str, name: str) -> bytes:
     elif kind == "finish" and name in options.FINISHES:
         colors = {"stars": ("#5fc8ff", "#ff5fd0")}.get(name, ("#f0cd78", "#5a4020"))
         image = lettering.write("12", {**op["numerals"], "font": "anton", "finish": name, "color": colors[0], "color2": colors[1], "size": 40})
+    elif kind == "widget" and name in widgets.KINDS:
+        w = widgets.prepare({**widgets.defaults(name), "x": 240, "y": 240}, 0)
+        whole = Image.new("RGBA", (480, 480))
+        widgets.draw(w, whole)
+        width, height = w.size
+        image = whole.crop((240 - width // 2 - 2, 240 - height // 2 - 2, 240 + width // 2 + 2, 240 + height // 2 + 2))
     else:
         raise UserError("Unknown sample.")
     memory = io.BytesIO()
@@ -189,7 +195,7 @@ def _make_handler(workshop: Workshop):
             if parts == [""]:
                 return self._reply((preview.WEB / "editor.html").read_bytes(), TYPES[".html"])
             if parts == ["api", "start"]:
-                return self._json({"schema": schema(), "faces": workshop.faces(), "defaults": options.defaults(), "languages": LANGUAGES})
+                return self._json({"schema": schema(), "widgets": widgets.schema(), "faces": workshop.faces(), "defaults": options.defaults(), "languages": LANGUAGES})
             if parts == ["api", "open"]:
                 return self._json(workshop.open(query.get("file", ""), query.get("variant")))
             if parts == ["api", "locale"]:

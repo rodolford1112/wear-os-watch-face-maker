@@ -1,0 +1,49 @@
+# Analog calendar: a needle each for the weekday, the month and the day, and the moon on top.
+[general]
+name = "Analog calendar"
+id = "analog_calendar"
+
+[background]
+style = "sunburst"
+color = "#8fa6c8"
+tick_color = "#e9e2cf"
+
+[light]
+strength = 1.7
+color = "#dfe9ff"
+on_background = "together"
+
+[hands]
+style = "leaf"
+color = "#f6f1e4"
+color2 = "#b9b2a0"
+accent = "#e0b04c"
+
+[info]
+date = false
+battery = false
+
+[[widgets]]
+kind = "moon"
+y = 128
+size = 104
+color = "#e0b04c"
+
+[[widgets]]
+kind = "weekday"
+style = "dial"
+x = 126
+color = "#e0b04c"
+
+[[widgets]]
+kind = "month"
+style = "dial"
+x = 354
+color = "#e0b04c"
+
+[[widgets]]
+kind = "day"
+style = "dial"
+y = 350
+size = 136
+color = "#e0b04c"

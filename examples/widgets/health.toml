@@ -1,0 +1,54 @@
+# Heart rate, steps and battery in rings, with the time in digits.
+[general]
+name = "Health"
+id = "health"
+
+[background]
+style = "carbon"
+color = "#9aa3ad"
+color2 = "#07080a"
+ticks = "dots"
+tick_color = "#5fd38a"
+
+[light]
+strength = 1.7
+color = "#ffffff"
+on_background = "together"
+
+[time]
+type = "digital"
+font = "rajdhani"
+size = 104
+y = 214
+finish = "plain"
+color = "#f4f6f8"
+outline_width = 0.0
+
+[info]
+date = false
+battery = false
+
+[[widgets]]
+kind = "full_date"
+y = 118
+opacity = 0.0
+
+[[widgets]]
+kind = "heart_rate"
+x = 122
+y = 330
+size = 104
+color = "#ff5a5f"
+
+[[widgets]]
+kind = "steps"
+y = 364
+size = 112
+color = "#5fd38a"
+
+[[widgets]]
+kind = "battery"
+x = 358
+y = 330
+size = 104
+color = "#5fb8ff"
