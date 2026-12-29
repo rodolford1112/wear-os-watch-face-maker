@@ -28,6 +28,21 @@ The editor opens in your browser. Move the mouse to tilt the wrist.
 The editor speaks **English, Brazilian Portuguese, Spanish and Russian**. It starts in
 your browser's language, and the menu at the top right changes it.
 
+### Widgets
+
+Heart rate, steps, battery, date, moon phase, weather and more: 30 kinds, drawn as rings,
+dials with a needle, bars, text or date windows. Some are spaces that apps on the watch fill in.
+
+![Analog calendar, Health and Captain, three watch faces with widgets](docs/images/widgets.webp)
+
+Drag them from the panel to the screen, move them around and pull the corner to resize.
+The artwork, the time and the numerals move the same way, and Ctrl+Z undoes.
+
+![Dragging a widget in the editor](docs/images/editor-widgets.webp)
+
+The widgets have not been tried on a real watch yet, and the weather ones need Wear OS 5.
+Every option is in [docs/options.md](docs/options.md).
+
 That is all you need to play around and save your ideas. The next two parts are for
 putting them on a watch.
 
