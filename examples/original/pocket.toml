@@ -1,0 +1,40 @@
+# Pocket watch: engraved rosette, roman numerals and Breguet hands.
+[general]
+name = "Pocket"
+id = "pocket"
+
+[background]
+style = "guilloche"
+color = "#f3ead8"
+color2 = "#6f6656"
+brightness = 1.25
+ticks = "railroad"
+tick_color = "#2a2621"
+
+[light]
+strength = 1.3
+on_background = "together"
+
+[hands]
+style = "breguet"
+color = "#2c4f9e"
+color2 = "#16306b"
+accent = "#16306b"
+width = 1.3
+
+[numerals]
+show = "roman"
+which = "all"
+font = "cinzel"
+size = 34
+distance = 188
+finish = "plain"
+color = "#1d1a17"
+outline = "#efe6d3"
+outline_width = 2.0
+
+[info]
+battery = false
+y = 318
+color = "#1d1a17"
+opacity = 0.0

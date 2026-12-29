@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wristsmith"
+description = "Watch face maker for Wear OS, with a visual editor"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = ["numpy>=1.26", "pillow>=10.3"]
+dynamic = ["version"]
+
+[project.scripts]
+wristsmith = "wristsmith.cli:main"
+
+[tool.setuptools]
+packages = ["wristsmith"]
+
+[tool.setuptools.dynamic]
+version = { attr = "wristsmith.__version__" }
+
+[tool.setuptools.package-data]
+wristsmith = ["web/*", "fonts/*", "locales/*"]

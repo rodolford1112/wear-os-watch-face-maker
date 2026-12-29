@@ -1,0 +1,52 @@
+[general]
+name = "FalleN Austin 2025 Gold"
+id = "fallen_austin2025_gold"
+
+[art]
+file = "art/austin2025_gold.webp"
+size = 344
+y = -26
+
+[background]
+style = "sunburst"
+color = "#ffdb99"
+
+[light]
+effect = "soft"
+strength = 1.7
+
+[time]
+type = "hands"
+size = 50
+y = 90
+
+[hands]
+style = "classic"
+accent = "#e12d23"
+
+[numerals]
+font = "rye"
+color = "#fcea96"
+outline = "#1e1b18"
+
+[info]
+y = 417
+
+[variants.digital]
+name = "Digital"
+time.type = "digital"
+art = { brightness = 1.25 }
+background = { brightness = 1.25, ticks = "none" }
+
+[variants.analog]
+name = "Analog"
+
+[variants.numbers]
+name = "12-3-6-9"
+numerals.show = "arabic"
+info = { y = 426, gap = 80 }
+
+[variants.roman]
+name = "XII-III-VI-IX"
+numerals.show = "roman"
+info = { y = 426, gap = 80 }

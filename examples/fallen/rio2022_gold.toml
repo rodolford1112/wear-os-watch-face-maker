@@ -1,0 +1,55 @@
+[general]
+name = "FalleN Rio 2022 Gold"
+id = "fallen_rio2022_gold"
+
+[art]
+file = "art/rio2022_gold.webp"
+size = 384
+y = -30
+
+[background]
+style = "sunburst"
+color = "#ffdb99"
+
+[light]
+effect = "soft"
+strength = 1.7
+
+[time]
+type = "hands"
+size = 53
+y = 104
+
+[hands]
+style = "classic"
+accent = "#e12d23"
+
+[numerals]
+font = "bungee"
+finish = "hollow"
+color = "#ffec96"
+color2 = "#22201c"
+outline = "#100e0a"
+outline_width = 3.5
+
+[info]
+y = 423
+
+[variants.digital]
+name = "Digital"
+time.type = "digital"
+art = { brightness = 1.25 }
+background = { brightness = 1.25, ticks = "none" }
+
+[variants.analog]
+name = "Analog"
+
+[variants.numbers]
+name = "12-3-6-9"
+numerals.show = "arabic"
+info = { y = 426, gap = 80 }
+
+[variants.roman]
+name = "XII-III-VI-IX"
+numerals.show = "roman"
+info = { y = 426, gap = 80 }

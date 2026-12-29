@@ -1,0 +1,38 @@
+# Cockpit dial: carbon fiber, twelve numerals and syringe hands.
+[general]
+name = "Pilot"
+id = "pilot"
+
+[background]
+style = "carbon"
+color = "#b9bec6"
+color2 = "#08090b"
+ticks = "lines"
+tick_color = "#f2f2ee"
+
+[light]
+strength = 1.8
+color = "#ffffff"
+on_background = "together"
+
+[hands]
+style = "syringe"
+lume = "#f4e3a6"
+accent = "#f2b21b"
+seconds = "arrow"
+
+[numerals]
+show = "arabic"
+which = "all"
+font = "rajdhani"
+size = 42
+distance = 188
+finish = "plain"
+color = "#f4f1e6"
+outline = "#08090b"
+outline_width = 1.5
+
+[info]
+y = 318
+opacity = 0.0
+color = "#f2b21b"

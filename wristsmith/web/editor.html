@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wristsmith</title>
+<link rel="stylesheet" href="/web/editor.css">
+<body>
+<header>
+  <h1>Wristsmith</h1>
+  <select id="face" data-label="Open a watch face"></select>
+  <select id="variant" data-label="Variant" hidden></select>
+  <span class="gap"></span>
+  <select id="language" data-label="Language"></select>
+  <button id="save" data-t="Save"></button>
+  <button id="apk" data-t="Build APK"></button>
+  <button id="wear" class="primary" data-t="Put on watch"></button>
+</header>
+<nav id="sections" data-label="Parts of the watch face"></nav>
+<section id="panel"></section>
+<main>
+  <div class="bezel"><canvas id="screen" data-label="Preview of the watch face"></canvas></div>
+  <div class="footer">
+    <label><input type="checkbox" id="ambient"> <span data-t="Always-on screen"></span></label>
+    <label><input type="checkbox" id="frozen"> <span data-t="Stop at 10:08"></span></label>
+    <span id="status" role="status"></span>
+  </div>
+</main>
+<dialog id="connection">
+  <form method="dialog"><button class="close" data-label="Close">×</button></form>
+  <h2 data-t="Put on watch"></h2>
+  <ol>
+    <li data-t="On the watch: Settings, About watch, Software information. Tap Software version seven times."></li>
+    <li data-t="Under Developer options, turn on ADB debugging and Wireless debugging. The watch and the computer must be on the same Wi-Fi."></li>
+    <li><span data-t="First time only: open Pair new device and copy:"></span>
+      <div class="row"><input id="pair-address" data-hint="Pairing IP:port"><input id="pair-code" data-hint="code" inputmode="numeric" maxlength="6"><button id="pair" data-t="Pair"></button></div></li>
+    <li><span data-t="Go back one screen and copy the address shown there (the port is different):"></span>
+      <div class="row"><input id="connect-address" data-hint="IP:port"><button id="connect" data-t="Connect"></button></div></li>
+  </ol>
+  <p id="notice" role="status"></p>
+  <button id="install" class="primary" data-t="Install and activate"></button>
+</dialog>
+<script src="/web/dial.js"></script>
+<script src="/web/editor.js"></script>
+</body>
+</html>
