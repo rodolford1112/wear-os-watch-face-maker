@@ -289,7 +289,14 @@ counter have not been checked on a real watch yet.
 
 ## License
 
-The code is [MIT](LICENSE). The fonts in `wristsmith/fonts` use the free OFL license, with
+Copyright (C) 2026 [rodolford1112](https://github.com/rodolford1112)
+
+Wristsmith is free software under the [GNU General Public License, version 3](LICENSE).
+You can use it, change it and share it. If you distribute it, changed or not, keep this
+copyright notice and make your source code available under the same license.
+It comes with no warranty.
+
+The fonts in `wristsmith/fonts` use the free OFL license, with
 its text next to each one. The artwork in `examples/fallen/art` belongs to Valve and other
-owners, is **not** covered by the MIT license and is here only as an example:
+owners, is **not** covered by the GPL and is here only as an example:
 [details](examples/fallen/README.md).
