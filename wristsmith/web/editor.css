@@ -51,6 +51,24 @@ main { display: flex; flex-direction: column; align-items: center; justify-conte
 #screen { display: block; width: min(480px, calc(100vh - 210px), calc(100vw - 590px)); min-width: 260px; border-radius: 50%; background: #000; }
 .footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; color: var(--dim); }
 .footer label { cursor: pointer; }
+.history { display: flex; gap: 6px; }
+.history button { padding: 1px 10px; }
+.tip { flex-basis: 100%; text-align: center; font-size: 12.5px; }
+#screen { touch-action: none; }
+#screen:focus-visible { outline-offset: 6px; }
+main.dropping .bezel { border-color: var(--brass); box-shadow: 0 0 0 3px var(--brass); }
+
+h3 { margin: 20px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--dim); }
+.placed { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.placed button { padding: 4px 10px; }
+.placed button[aria-pressed=true] { border-color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
+.chosen { border-bottom: 1px solid var(--line); margin-bottom: 6px; padding-bottom: 14px; }
+.chosen .row { margin: 0 0 16px; }
+.swatches.widget button { min-height: 92px; cursor: grab; touch-action: pan-y; user-select: none; }
+.swatches.widget img { max-height: 56px; pointer-events: none; }
+.sets { display: flex; flex-wrap: wrap; gap: 7px; }
+.ghost { position: fixed; z-index: 9; pointer-events: none; transform: translate(-50%, -50%); opacity: .85; }
+
 #status { flex-basis: 100%; text-align: center; min-height: 1.45em; white-space: pre-line; }
 .error { color: #f0907c !important; }
 

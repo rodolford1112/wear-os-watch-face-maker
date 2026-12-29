@@ -7,6 +7,7 @@ import io
 import json
 from pathlib import Path
 
+from . import widgets
 from .engine import FRAMES, Dial
 from .wff import resources
 
@@ -14,9 +15,13 @@ WEB = Path(__file__).parent / "web"
 
 
 def _data_url(image) -> str:
+    ready = getattr(image, "data_url", None)  # a picture that did not change is not compressed again
+    if ready:
+        return ready
     memory = io.BytesIO()
     image.save(memory, "WEBP", quality=86, method=2)
-    return "data:image/webp;base64," + base64.b64encode(memory.getvalue()).decode()
+    image.data_url = "data:image/webp;base64," + base64.b64encode(memory.getvalue()).decode()
+    return image.data_url
 
 
 def data(m: Dial) -> dict:
@@ -30,7 +35,10 @@ def data(m: Dial) -> dict:
         "light": {k: light[k] for k in ("travel", "max_tilt")},
         "info": {**m.cfg["info"], "items": m.pills()},
         "ambient": m.cfg["ambient"],
-        "time": {"digital": m.digital, "analog": m.analog, "y": time["y"], "format": time["format"]},
+        "time": {"digital": m.digital, "analog": m.analog, "x": time["x"], "y": time["y"], "format": time["format"]},
+        "widgets": [{"x": w.cfg["x"], "y": w.cfg["y"], "parts": w.parts} for w in m.widgets],
+        "samples": {name: sample for name, (_, sample) in {**widgets.TOKENS, **{f"{k} amount": v for k, v in widgets.SOURCES.items()}}.items()},
+        "boxes": m.boxes,
         "pivots": {name: hand.pivot for name, hand in m.hands.items()},
     }
 

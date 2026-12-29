@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const SECTIONS = {
   art: 'Artwork', background: 'Background', light: 'Light', time: 'Time', hands: 'Hands',
-  numerals: 'Numerals', info: 'Information', ambient: 'Always-on', general: 'Name',
+  numerals: 'Numerals', widgets: 'Widgets', info: 'Information', ambient: 'Always-on', general: 'Name',
 };
 // options that do nothing because of another choice stay hidden
 const SOFT = ['color', 'strength', 'shade', 'size', 'travel', 'max_tilt', 'rest_tilt', 'on_background', 'invert_x', 'invert_y'];
@@ -15,6 +15,10 @@ const VISIBLE = {
   numerals: (o, c) => o === 'show' || (c.show !== 'none' && usesColor(o, c)
     && (!['disc_radius', 'disc_color'].includes(o) || c.disc !== 'none')),
   info: (o, c) => o !== 'steps_text' || c.steps,
+  widgets: (o, c) => o === 'names' ? c.style === 'dial' : o === 'icon' ? kinds.kinds[c.kind].icon && !['window', 'moon', 'slot'].includes(c.style)
+    : o === 'label' ? !['moon', 'slot'].includes(c.style) : o === 'text_color' ? c.style !== 'moon'
+      : o === 'background' ? !['text', 'bar', 'moon'].includes(c.style) : o === 'opacity' ? !['text', 'bar'].includes(c.style)
+        : o === 'style' ? kinds.kinds[c.kind].styles.length > 1 : o !== 'kind',
 };
 function usesColor(o, c) {
   if (o === 'color2') return ['chrome', 'hollow', 'striped', 'stars'].includes(c.finish);
@@ -24,7 +28,10 @@ const SAMPLES = { 'hands.style': 'hands', 'background.style': 'background', 'tim
 
 let schema, faces, cfg, section = 'art', changed = false;
 let language = 'en', catalog = {};
+let kinds, selected = '';  // selected: what is marked on the screen, such as "widgets.0" or "art"
 const dial = new Dial($('screen'));
+const widgetNumber = () => selected.startsWith('widgets.') ? +selected.split('.')[1] : -1;
+const target = () => section === 'widgets' ? cfg.widgets[widgetNumber()] : cfg[section];
 
 const t = text => catalog[text] || text;
 const pretty = name => (name[0].toUpperCase() + name.slice(1)).replaceAll('_', ' ');
@@ -71,11 +78,12 @@ function redraw(now = false) {
   timer = setTimeout(async () => {
     pending?.abort();
     pending = new AbortController();
-    const mine = pending;
+    const mine = pending, sent = JSON.stringify(cfg), places = positions();
     try {
-      const data = await ask('/api/draw', cfg, mine.signal);
+      const data = await ask('/api/draw', new Blob([sent]), mine.signal);
       if (mine !== pending) return;
       await dial.load(data);
+      drawn = places;
       say('');
     } catch (e) {
       if (e.name !== 'AbortError') say(e.message, true);
@@ -84,7 +92,10 @@ function redraw(now = false) {
 }
 
 function change(option, value, rebuild = false) {
-  cfg[section][option.name] = value;
+  remember(`${section}.${option.name}.${selected}`);
+  const item = target();
+  if (section === 'widgets' && option.name === 'style') restyle(item, value);
+  item[option.name] = value;
   changed = true;
   if (rebuild) buildPanel();
   redraw();
@@ -97,7 +108,7 @@ function make(tag, attributes = {}, ...children) {
 }
 
 function field(o) {
-  const value = cfg[section][o.name], id = `c-${o.name}`, label = t(pretty(o.name));
+  const value = target()[o.name], id = `c-${o.name}`, label = t(pretty(o.name));
   const head = make('div', { className: 'head' }, make('label', { htmlFor: id, textContent: label }));
   const box = make('div', { className: 'field' }, head);
   const sample = SAMPLES[`${section}.${o.name}`];
@@ -136,7 +147,7 @@ function field(o) {
     }
     box.append(grid);
   } else if (o.type === 'choice') {
-    const list = make('select', { id }, ...o.choices.map(c => new Option(t(pretty(c)), c, false, c === value)));
+    const list = make('select', { id }, ...choices(o).map(c => new Option(t(pretty(c)), c, false, c === value)));
     list.onchange = () => change(o, list.value, true);
     box.append(list);
   } else if (o.type === 'file') {
@@ -170,22 +181,60 @@ function field(o) {
 // spares people from changing a part that is not on screen and thinking the editor is stuck
 function note() {
   if (section !== 'hands' || cfg.time.type !== 'digital') return [];
-  const use = make('button', { type: 'button', textContent: t('Use hands'), onclick: () => { cfg.time.type = 'hands'; changed = true; buildPanel(); redraw(); } });
+  const use = make('button', { type: 'button', textContent: t('Use hands'), onclick: () => { remember('time.type'); cfg.time.type = 'hands'; changed = true; buildPanel(); redraw(); } });
   return [make('div', { className: 'note' }, make('p', { textContent: t('This watch face is digital, so the hands are not shown.') }), use)];
+}
+
+const choices = o => section === 'widgets' && o.name === 'style' ? kinds.kinds[target().kind].styles : o.choices;
+
+// what still had the usual value of the old style takes the usual value of the new one
+function restyle(item, style) {
+  const all = kinds.kinds[item.kind].defaults;
+  for (const [name, value] of Object.entries(all[style])) if (!['kind', 'style', 'x', 'y'].includes(name) && item[name] === all[item.style][name]) item[name] = value;
+}
+
+function widgetPanel() {
+  const parts = [], number = widgetNumber(), chosen = cfg.widgets[number];
+  if (cfg.widgets.length) {
+    parts.push(make('div', { className: 'placed' }, ...cfg.widgets.map((w, i) => {
+      const b = make('button', { type: 'button', textContent: t(pretty(w.kind)), onclick: () => choose(`widgets.${i}`) });
+      b.setAttribute('aria-pressed', i === number);
+      return b;
+    })));
+  }
+  if (chosen) {
+    parts.push(make('div', { className: 'chosen' },
+      make('div', { className: 'row' }, make('button', { type: 'button', textContent: t('Add another'), onclick: () => choose('') }),
+        make('button', { type: 'button', textContent: t('Remove'), onclick: () => removeWidget(number) }),
+        make('button', { type: 'button', textContent: t('Duplicate'), onclick: () => addWidget({ ...chosen, x: Math.min(460, chosen.x + 24), y: Math.min(460, chosen.y + 24) }) })),
+      ...kinds.options.filter(o => VISIBLE.widgets(o.name, chosen)).map(field)));
+  }
+  parts.push(make('p', { textContent: t('Drag one to the screen, or click to add it.') }), make('h3', { textContent: t('Ready-made sets') }),
+    make('div', { className: 'sets' }, ...Object.entries(kinds.sets).map(([name, items]) =>
+      make('button', { type: 'button', textContent: t(pretty(name)), onclick: () => addSet(items) }))));
+  for (const [title, names] of Object.entries(kinds.groups)) {
+    parts.push(make('h3', { textContent: t(title) }), make('div', { className: 'swatches widget' }, ...names.map(name => {
+      const b = make('button', { type: 'button' }, make('img', { src: `/sample/widget/${name}`, alt: '', draggable: false }), t(pretty(name)));
+      b.dataset.kind = name;
+      dragFromPanel(b, name);
+      return b;
+    })));
+  }
+  return parts;
 }
 
 function buildPanel() {
   const scroll = $('panel').scrollTop, focused = document.activeElement?.id;
   const visible = VISIBLE[section] || (() => true);
   $('panel').replaceChildren(make('h2', { textContent: t(SECTIONS[section]) }), ...note(),
-    ...schema[section].filter(o => visible(o.name, cfg[section])).map(field));
+    ...(section === 'widgets' ? widgetPanel() : schema[section].filter(o => visible(o.name, cfg[section])).map(field)));
   $('panel').scrollTop = scroll;
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
 
 function buildSections() {
   $('sections').replaceChildren(...Object.entries(SECTIONS).map(([key, name]) => {
-    const b = make('button', { textContent: t(name), onclick: () => { section = key; buildSections(); buildPanel(); $('panel').scrollTop = 0; } });
+    const b = make('button', { textContent: t(name), onclick: () => { section = key; selected = ''; buildSections(); buildPanel(); $('panel').scrollTop = 0; } });
     b.dataset.section = key;
     b.setAttribute('aria-current', key === section);
     return b;
@@ -220,6 +269,8 @@ async function open(newFace) {
     cfg = face ? await ask(`/api/open?file=${encodeURIComponent(face.file)}&variant=${encodeURIComponent($('variant').value)}`) : structuredClone(defaults);
     opened = { face: $('face').value, variant: $('variant').value };
     changed = false;
+    selected = '';
+    forget();
     buildPanel();
     redraw(true);
   } catch (e) { say(e.message, true); }
@@ -259,22 +310,26 @@ $('connect').onclick = () => busy('Connecting…', () => ask('/api/connect', { a
 $('install').onclick = () => busy('Building and installing…', () => ask('/api/install', cfg), 'notice');
 addEventListener('beforeunload', e => { if (changed) e.preventDefault(); });
 
-(async () => {
-  const start = await ask('/api/start');
-  ({ schema, faces, defaults } = start);
-  $('language').replaceChildren(...Object.entries(start.languages).map(([code, name]) => new Option(name, code)));
-  await setLanguage($('language').value = firstLanguage(start.languages));
+async function start() {
+  const initial = await ask('/api/start');
+  ({ schema, faces, defaults, widgets: kinds } = initial);
+  $('language').replaceChildren(...Object.entries(initial.languages).map(([code, name]) => new Option(name, code)));
+  await setLanguage($('language').value = firstLanguage(initial.languages));
   cfg = structuredClone(defaults);
   buildFaces();
   buildSections();
   const first = faces.find(f => f.group === 'examples');
   if (first) { $('face').value = first.file; await open(true); } else { buildPanel(); redraw(true); }
-})().catch(e => say(e.message, true));
+}
 
-(function frame(time) {
+function frame(time) {
   wrist.move(time || 0);
   const now = new Date();
   if ($('frozen').checked) now.setHours(10, 8, 32, 0);
   dial.draw(now, $('ambient').checked);
+  drawMarks();
   requestAnimationFrame(frame);
-})();
+}
+
+// drag.js is loaded after this file
+addEventListener('DOMContentLoaded', () => { start().catch(e => say(e.message, true)); frame(); });

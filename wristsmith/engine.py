@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import functools
+import json
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import art, backgrounds, hands, lettering
+from . import art, backgrounds, hands, lettering, widgets
 from .colors import CENTER, DIAGONAL, SCREEN, X, brighten, from_hsv, hex_rgb, mix, to_hsv, rgb8
 
 FRAMES = 8  # color poses of the holo effect
@@ -27,6 +30,8 @@ class Dial:
     digits: dict[str, Image.Image] = field(default_factory=dict)
     hands: dict[str, hands.Hand] = field(default_factory=dict)
     cap: Image.Image | None = None
+    widgets: list[widgets.Widget] = field(default_factory=list)
+    boxes: dict[str, tuple[float, float, float, float]] = field(default_factory=dict)  # center and size of what can be dragged
 
     @property
     def digital(self) -> bool:
@@ -40,7 +45,7 @@ class Dial:
         """(kind, x, width) of each piece of information, centered on screen."""
         op = self.cfg["info"]
         items = [(kind, width) for kind, width in (("date", 78), ("battery", 78), ("steps", 112)) if op[kind]]
-        x = round(CENTER - (sum(l for _, l in items) + op["gap"] * (len(items) - 1)) / 2)
+        x = round(op["x"] - (sum(l for _, l in items) + op["gap"] * (len(items) - 1)) / 2)
         out = []
         for kind, width in items:
             out.append((kind, x, width))
@@ -77,7 +82,7 @@ def _make_disc(op: dict) -> Image.Image:
     return _to_image(rgb, alpha).resize((side // q, side // q), Image.LANCZOS)
 
 
-def _numerals(op: dict) -> Image.Image | None:
+def _numerals(op: dict, boxes: dict) -> Image.Image | None:
     if op["show"] == "none":
         return None
     layer = Image.new("RGBA", (SCREEN, SCREEN))
@@ -96,6 +101,8 @@ def _numerals(op: dict) -> Image.Image | None:
             squeeze = op["max_width"] / numeral.width
             numeral = art.resize_rgba(numeral, (op["max_width"], round(numeral.height * max(squeeze, .8))))
         layer.alpha_composite(*_placed(numeral, x, y))
+        side = 2 * op["disc_radius"] if plate else 0
+        boxes[f"numerals.{hour}"] = (float(x), float(y), max(side, numeral.width), max(side, numeral.height))
     return layer
 
 
@@ -129,7 +136,31 @@ def _spot(size: int) -> Image.Image:
 
 
 def build(cfg: dict) -> Dial:
-    light = cfg["light"]
+    # Moving a widget must not paint the artwork again, so the finished scene is kept for a while.
+    parts = {name: cfg[name] for name in ("art", "background", "light", "numerals")}
+    files = [Path(f) for f in (cfg["art"]["file"], cfg["background"]["image"], cfg["numerals"]["font"]) if f and Path(f).is_file()]
+    dial = _scene(json.dumps(parts), tuple((str(f), f.stat().st_mtime_ns) for f in files))
+    dial = replace(dial, cfg=cfg, boxes=dict(dial.boxes), digits={}, hands={}, cap=None)
+    if dial.digital:
+        dial.digits = lettering.digits(cfg["time"])
+    if dial.analog:
+        dial.hands = hands.prepare(cfg["hands"])
+        dial.cap = hands.cap(cfg["hands"])
+    dial.widgets = [widgets.prepare(w, i) for i, w in enumerate(cfg["widgets"])]
+    if dial.digital:
+        dial.boxes["time"] = (cfg["time"]["x"], cfg["time"]["y"], sum(dial.digits[c].width for c in "00:00"), dial.digits["0"].height)
+    if pills := dial.pills():
+        dial.boxes["info"] = (cfg["info"]["x"], cfg["info"]["y"], pills[-1][1] + pills[-1][2] - pills[0][1], 30)
+    for i, w in enumerate(dial.widgets):
+        dial.boxes[f"widgets.{i}"] = (w.cfg["x"], w.cfg["y"], *w.size)
+    return dial
+
+
+@functools.lru_cache(maxsize=3)
+def _scene(parts: str, _files: tuple) -> Dial:
+    """Background, artwork, numerals and light. The files are only there to notice when one changes."""
+    cfg = json.loads(parts)
+    light, boxes = cfg["light"], {}
     scene = backgrounds.prepare(cfg["background"])
     figure = art.prepare(cfg["art"])
     coverage = np.zeros((SCREEN, SCREEN))
@@ -137,7 +168,10 @@ def build(cfg: dict) -> Dial:
         scene.alpha_composite(art.shadow(figure, cfg["art"]["shadow"]))
         scene.alpha_composite(figure)
         coverage = np.asarray(figure.getchannel("A")) / 255
-    numerals = _numerals(cfg["numerals"])
+        if area := figure.getchannel("A").point(lambda a: 255 * (a > 20)).getbbox():
+            left, top, right, bottom = area
+            boxes["art"] = ((left + right) / 2, (top + bottom) / 2, right - left, bottom - top)
+    numerals = _numerals(cfg["numerals"], boxes)
     if numerals:
         scene.alpha_composite(numerals)
         coverage = np.maximum(coverage, np.asarray(numerals.getchannel("A")) / 255)
@@ -150,11 +184,7 @@ def build(cfg: dict) -> Dial:
     else:
         dial = Dial(cfg, [_to_image(rgb)])
 
-    if dial.digital:
-        dial.digits = lettering.digits(cfg["time"])
-    if dial.analog:
-        dial.hands = hands.prepare(cfg["hands"])
-        dial.cap = hands.cap(cfg["hands"])
+    dial.boxes = boxes
     return dial
 
 
@@ -201,6 +231,8 @@ def snapshot(m: Dial, clock=(10, 8, 32), tilt=(-12.0, -14.0), angle=30.0) -> Ima
             alpha = np.asarray(mask) / 255 * np.asarray(layer.getchannel("A"))
             canvas.paste(layer, (0, 0), Image.fromarray(alpha.astype("uint8")))
     _draw_info(m, canvas)
+    for w in m.widgets:
+        widgets.draw(w, canvas)
     if m.digital:
         _draw_digital(m, canvas, f"{clock[0]:02d}:{clock[1]:02d}")
     if m.analog:
@@ -224,7 +256,7 @@ def _draw_info(m: Dial, canvas: Image.Image) -> None:
 
 
 def _draw_digital(m: Dial, canvas: Image.Image, clock: str) -> None:
-    x = CENTER - sum(m.digits[c].width for c in clock) / 2
+    x = m.cfg["time"]["x"] - sum(m.digits[c].width for c in clock) / 2
     for char in clock:
         image = m.digits[char]
         canvas.alpha_composite(*_placed(image, x + image.width / 2, m.cfg["time"]["y"]))

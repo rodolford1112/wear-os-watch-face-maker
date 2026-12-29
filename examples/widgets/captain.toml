@@ -1,0 +1,54 @@
+# Ring of days around the dial, 24 hour hand, date window and two spaces for apps.
+[general]
+name = "Captain"
+id = "captain"
+
+[background]
+style = "vinyl"
+color = "#4a6f8f"
+color2 = "#05080d"
+ticks = "none"
+
+[light]
+strength = 1.8
+on_background = "together"
+
+[hands]
+style = "sword"
+accent = "#ff7a3c"
+
+[info]
+date = false
+battery = false
+
+[[widgets]]
+kind = "day"
+style = "dial"
+size = 468
+opacity = 0.0
+color = "#ff7a3c"
+
+[[widgets]]
+kind = "hour_24"
+y = 338
+size = 116
+color = "#ff7a3c"
+
+[[widgets]]
+kind = "sunrise_sunset"
+x = 138
+size = 82
+color = "#ffc861"
+
+[[widgets]]
+kind = "next_event"
+x = 342
+size = 82
+color = "#63d2ff"
+
+[[widgets]]
+kind = "weekday"
+style = "window"
+y = 146
+size = 24
+color = "#8b97a3"

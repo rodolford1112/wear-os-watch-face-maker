@@ -18,11 +18,13 @@
 <nav id="sections" data-label="Parts of the watch face"></nav>
 <section id="panel"></section>
 <main>
-  <div class="bezel"><canvas id="screen" data-label="Preview of the watch face"></canvas></div>
+  <div class="bezel"><canvas id="screen" tabindex="0" data-label="Preview of the watch face"></canvas></div>
   <div class="footer">
     <label><input type="checkbox" id="ambient"> <span data-t="Always-on screen"></span></label>
     <label><input type="checkbox" id="frozen"> <span data-t="Stop at 10:08"></span></label>
+    <span class="history"><button id="undo" data-label="Undo" disabled>↶</button><button id="redo" data-label="Redo" disabled>↷</button></span>
     <span id="status" role="status"></span>
+    <span class="tip" data-t="Drag anything on the screen to move it. Drop a picture here to use it as the artwork."></span>
   </div>
 </main>
 <dialog id="connection">
@@ -41,5 +43,6 @@
 </dialog>
 <script src="/web/dial.js"></script>
 <script src="/web/editor.js"></script>
+<script src="/web/drag.js"></script>
 </body>
 </html>
