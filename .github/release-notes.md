@@ -1,5 +1,10 @@
 Make your own watch faces for Wear OS 4 or newer: Galaxy Watch, Pixel Watch and others.
 
+### New in 1.2.1
+
+- **New license: GPL-3.0.** You can still use, change and share the program for free. Whoever distributes it, changed or not, has to keep the copyright notice and make the source code available under the same license. Versions up to 1.2.0 came out under MIT.
+- The program itself works the same as 1.2.0.
+
 ### New in 1.2.0
 
 - **24 effects**, up to five at once. Some follow your wrist: a glare on the glass, a window on a domed crystal, polished metal, lens flare, rainbow, oil film, glitter. Others move by themselves: snow, rain, lightning, fog, embers, bubbles, aurora, radar, falling code, fireflies, an old television and more. Each one can cover everything, only the artwork or only the background, and there are ready-made combinations.
