@@ -43,6 +43,23 @@ The artwork, the time and the numerals move the same way, and Ctrl+Z undoes.
 The widgets have not been tried on a real watch yet, and the weather ones need Wear OS 5.
 Every option is in [docs/options.md](docs/options.md).
 
+### Effects and layers
+
+24 effects, up to five at once. Some follow your wrist, such as a glare on the glass, polished
+metal, an oil film or glitter. Others move by themselves: snow, rain, lightning, fog, embers,
+bubbles, aurora, radar, falling code. Each one can cover everything, only the artwork or only the background.
+
+![Six watch faces with effects](docs/images/effects.webp)
+
+Layers are pictures stacked at different depths: when you tilt your wrist, the one in front
+separates from the ones behind. They can also spin, swing, pulse or hover. To lift your artwork
+off its background, open **Layers** and click **Make the artwork float**.
+
+![Layers moving with the wrist, and gears turning](docs/images/layers.webp)
+
+These have not been tried on a real watch yet either. The more things move, the more battery
+the watch uses; effects rest while the always-on screen is showing.
+
 That is all you need to play around and save your ideas. The next two parts are for
 putting them on a watch.
 
@@ -185,11 +202,11 @@ All of them are built unless you ask for one with `-v roman`.
 
 ## What you can change
 
-There are 80 options, all listed in **[docs/options.md](docs/options.md)**. The main ones:
+There are 123 options, all listed in **[docs/options.md](docs/options.md)**. The main ones:
 
 **Hands** (`style` and `seconds` in `[hands]`), with any color, length and width:
 
-![Twelve hand styles and four second hands](docs/images/hands.webp)
+![32 hand styles and nine second hands](docs/images/hands.webp)
 
 **Fonts** (`font`, in `[time]` and `[numerals]`). The path of your own `.ttf` works too:
 
@@ -201,13 +218,14 @@ There are 80 options, all listed in **[docs/options.md](docs/options.md)**. The 
 
 **Backgrounds** (`style` in `[background]`), or a picture of yours:
 
-![Nine backgrounds](docs/images/backgrounds.webp)
+![19 backgrounds](docs/images/backgrounds.webp)
 
 ## Examples
 
 `examples/original` has four faces drawn by the program alone, with no pictures.
+`examples/widgets` has three with live data and `examples/effects` has five with effects and layers.
 `examples/fallen` has ten stickers of FalleN, the Counter-Strike player, each as digital,
-analog, numbers and roman: 40 watch faces.
+analog, numbers and roman: 40 watch faces. `fallen_card.toml` turns one of them into a holographic card.
 
 ![FalleN stickers](docs/images/fallen.webp)
 

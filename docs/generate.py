@@ -14,6 +14,10 @@ from wristsmith import backgrounds, config, engine, hands, lettering, options  #
 
 IMAGES = ROOT / "docs" / "images"
 PAPER = (24, 25, 28)
+TINTS = {name: {"color": color, "color2": color2} for name, color, color2 in (
+    ("solid", "#3d5a80", "#000000"), ("brushed", "#c9d2dc", "#1b1f26"), ("clous", "#8fa9c4", "#0d1218"), ("geneva", "#cfd4da", "#22262c"),
+    ("waves", "#6fb0d8", "#0a1a2c"), ("marble", "#e8e2d4", "#14181c"), ("nebula", "#7a4bd8", "#d0407a"), ("topographic", "#8fd0a0", "#0f1c18"),
+    ("mosaic", "#48b0c8", "#5a2068"), ("sunset", "#ff4fa0", "#1a0a38"), ("wood", "#c98a50", "#24130a"))}
 
 
 def label(d, x, y, text, size=20):
@@ -52,7 +56,7 @@ def cover():
 def fallen():
     items = []
     for file in sorted((ROOT / "examples/fallen").glob("*.toml")):
-        for variant in ("digital", "numbers"):
+        for variant in ("digital", "numbers") if config.variants(file) else ():
             cfg = config.load(file, variant)
             items.append((cfg["general"]["name"].replace("FalleN ", ""), photo(cfg, 200)))
     grid(items, 5, 200, "fallen.webp")
@@ -61,22 +65,22 @@ def fallen():
 def hand_sheet():
     """Hour and minute hands of every style, upright, then a row of second hands."""
     base = options.defaults()["hands"]
-    sheet = Image.new("RGB", (6 * 160 + 18, 2 * 300 + 330), PAPER)
+    sheet = Image.new("RGB", (8 * 140 + 18, 4 * 270 + 330), PAPER)
     d = ImageDraw.Draw(sheet)
 
     def put(hand, x, bottom):
         sheet.paste(hand.image, (round(x - hand.image.width / 2), bottom - hand.pivot), hand.image)
 
     for i, name in enumerate(options.HANDS):
-        x, bottom = 89 + i % 6 * 160, 232 + i // 6 * 300
+        x, bottom = 79 + i % 8 * 140, 216 + i // 8 * 270
         parts = hands.prepare({**base, "style": name})
         put(parts["hour"], x - 26, bottom)
         put(parts["minute"], x + 26, bottom)
-        label(d, x, bottom + 46, name)
+        label(d, x, bottom + 42, name)
     for i, name in enumerate(options.SECONDS[1:]):
-        x = 120 + i * 246
-        put(hands.prepare({**base, "seconds": name})["second"], x, 842)
-        label(d, x, 912, f"seconds: {name}")
+        x = 73 + i * 124
+        put(hands.prepare({**base, "seconds": name})["second"], x, 1318)
+        label(d, x, 1390, name)
     sheet.save(IMAGES / "hands.webp", quality=88, method=6)
 
 
@@ -85,7 +89,7 @@ def background_sheet():
     ImageDraw.Draw(disc).ellipse((0, 0, 679, 679), fill=255)
     items = []
     for name in backgrounds.STYLES:
-        op = {**options.defaults()["background"], "style": name, "color": "#3d5a80" if name == "solid" else "#ffdb99", "ticks": "none"}
+        op = {**options.defaults()["background"], "style": name, "ticks": "none", **TINTS.get(name, {"color": "#ffdb99"})}
         image = backgrounds.prepare(op).resize((170, 170), Image.LANCZOS)
         image.putalpha(disc.resize((170, 170), Image.LANCZOS))
         items.append((name, image))
@@ -116,6 +120,29 @@ def _frame(task):
     return sheet
 
 
+def effect_sheet():
+    files = ("effects/alpine", "effects/gears", "effects/synthwave", "effects/reef", "effects/thunder", "fallen/fallen_card")
+    cfgs = [example(f"{f}.toml") for f in files]
+    grid([(cfg["general"]["name"], photo(cfg, 300)) for cfg in cfgs], 3, 300, "effects.webp")
+
+
+def _depth_frame(task):
+    cfgs, i, count = task
+    turn = 2 * math.pi * i / count
+    sheet = Image.new("RGB", (3 * 250 + 40, 270), PAPER)
+    for n, cfg in enumerate(cfgs):
+        image = engine.snapshot(engine.build(cfg), clock=(10, 8, 30 + i * .1), tilt=(40 * math.sin(turn), 26 * math.sin(2 * turn)))
+        sheet.paste(image := image.resize((250, 250), Image.LANCZOS), (10 + n * 260, 10), image)
+    return sheet
+
+
+def depth():
+    cfgs = [example("effects/alpine.toml"), example("fallen/fallen_card.toml"), example("effects/gears.toml")]
+    with ProcessPoolExecutor(6) as pool:
+        frames = list(pool.map(_depth_frame, [(cfgs, i, 40) for i in range(40)]))
+    frames[0].save(IMAGES / "layers.webp", save_all=True, append_images=frames[1:], duration=100, loop=0, quality=62, method=4)
+
+
 def animation():
     cfgs = [example("fallen/cologne2016_gold.toml", "analog"), example("fallen/cologne2026_holo.toml", "analog"),
             example("original/pilot.toml")]
@@ -133,4 +160,6 @@ if __name__ == "__main__":
     background_sheet()
     text_sheet(options.FONTS, "font", "1239", "fonts.webp", {"size": 44})
     text_sheet(options.FINISHES, "finish", "12369", "finishes.webp", {"font": "anton", "size": 50, "color": "#f0b83c", "color2": "#8a3ffc"})
+    effect_sheet()
+    depth()
     animation()
