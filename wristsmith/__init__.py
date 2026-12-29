@@ -2,4 +2,4 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Wristsmith: a watch face maker for Wear OS."""
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
