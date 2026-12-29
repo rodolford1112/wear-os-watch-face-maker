@@ -61,7 +61,7 @@ def cmd_new(args):
     file.parent.mkdir(parents=True, exist_ok=True)
     name = file.stem.replace("_", " ").replace('"', "").capitalize()
     file.write_text(NEW_FILE.format(name=name, id=ident), "utf-8")
-    print(f"Created {file}. See it with: python -m wristsmith preview {file}")
+    print(f"Created {file}. See it with: {tools.COMMAND} preview {file}")
 
 
 def cmd_preview(args):
@@ -114,7 +114,7 @@ def cmd_install(args):
 def cmd_pair(args):
     code = args.code or input("6-digit code shown on the watch: ").strip()
     watch.pair(args.address, code)
-    print("Paired. Now: python -m wristsmith connect IP:PORT (the port on the main screen, which is different)")
+    print(f"Paired. Now: {tools.COMMAND} connect IP:PORT (the port on the main screen, which is different)")
 
 
 def cmd_connect(args):
@@ -188,6 +188,10 @@ def main(arguments: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):  # the Windows terminal is not always UTF-8
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
+    if arguments is None:
+        arguments = sys.argv[1:]
+    if not arguments and getattr(sys, "frozen", False):  # double click on the .exe
+        arguments = ["editor"]
     args = parser().parse_args(arguments)
     try:
         args.run(args)
