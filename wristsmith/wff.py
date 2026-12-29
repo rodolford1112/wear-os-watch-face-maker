@@ -11,7 +11,7 @@ from xml.dom import minidom
 from xml.sax.saxutils import escape
 
 from .colors import CENTER, SCREEN
-from . import widgets
+from . import motion, widgets
 from .engine import SPOT_SIDE, FRAMES, Dial, snapshot
 
 AXIS = {"x": "[ACCELEROMETER_ANGLE_X]", "y": "[ACCELEROMETER_ANGLE_Y]"}
@@ -47,6 +47,41 @@ def _spot_mask(op: dict, side: int) -> str:
     return _image("spot", box, ' renderMode="MASK"', transforms)
 
 
+def _sprite(s: dict, light: dict, mask: bool = False) -> str:
+    moves = ""
+    for target, formula in s["move"].items():
+        expression = motion.for_watch(formula, light)
+        # what follows the clock already moves smoothly, and easing would spoil the jump back to the start
+        smooth = "" if motion.follows_clock(formula) else _animation(light)
+        for name in ("scaleX", "scaleY") if target == "scale" else (target,):
+            moves += f'<Transform target="{name}" value="{f"clamp({expression}, 0, 1) * 255" if target == "alpha" else expression}">{smooth}</Transform>'
+    attributes = ' pivotX="0.5" pivotY="0.5"' + (f' angle="{s["angle"]}"' if s["angle"] else "") + (' renderMode="MASK"' if mask else "")
+    return _image(s["resource"], f'x="{s["x"]}" y="{s["y"]}" width="{s["width"]}" height="{s["height"]}"', attributes, moves)
+
+
+def _effects(m: Dial, place: str) -> str:
+    light, out = m.cfg["light"], []
+    for e in m.effects_at(place):
+        name = e.sprites[0]["resource"].rsplit("_", 1)[0]
+        mask = m.mask(e)
+        out.append(f'<Group name="{name}" {FULL}>{_ambient(0)}{"".join(_sprite(s, light) for s in e.sprites)}{_sprite(mask, light, True) if mask else ""}</Group>')
+    return "".join(out)
+
+
+def _floating(m: Dial) -> str:
+    light, parts = m.cfg["light"], []
+    for layer in m.floating():
+        parts.append(_sprite(layer.sprite, light))
+        if layer.lit:
+            parts.append(f'<Group name="{layer.shape["resource"]}" {FULL}>{_sprite(layer.shape, light)}{_spot_mask(light, 1)}</Group>')
+    return "".join(parts) + (_image("numerals") if m.numerals else "")
+
+
+def _top(m: Dial) -> str:
+    parts = "".join(_sprite(layer.sprite, m.cfg["light"]) for layer in m.floating("top"))
+    return f'<Group name="top" {FULL}>{_ambient(m.cfg["ambient"]["art"])}{parts}</Group>' if parts else ""
+
+
 def _art(m: Dial) -> str:
     op = m.cfg["light"]
     parts = [_image("frame_0")]
@@ -58,7 +93,7 @@ def _art(m: Dial) -> str:
     for name, layer, side in (("lit_background", m.lit_background, -1), ("lit", m.lit, 1)):
         if layer:
             parts.append(f'<Group name="{name}" {FULL}>{_image(name)}{_spot_mask(op, side)}</Group>')
-    return f'<Group name="art" {FULL}>{_ambient(m.cfg["ambient"]["art"])}{"".join(parts)}</Group>'
+    return f'<Group name="art" {FULL}>{_ambient(m.cfg["ambient"]["art"])}{"".join(parts)}{_effects(m, "background")}{_floating(m)}</Group>'
 
 
 TEXT = {
@@ -232,8 +267,8 @@ def xml(m: Dial) -> str:
         f'<Metadata key="CLOCK_TYPE" value="{"ANALOG" if m.analog else "DIGITAL"}"/>'
         f'<Metadata key="PREVIEW_TIME" value="10:08:32"/>'
         f'{_digital_font(m) if m.digital else ""}'
-        f'<Scene backgroundColor="#FF000000">{_art(m)}{_info(m)}{_widgets(m)}'
-        f'{_digital(m) if m.digital else ""}{_analog(m) if m.analog else ""}</Scene></WatchFace>')
+        f'<Scene backgroundColor="#FF000000">{_art(m)}{_effects(m, "under")}{_info(m)}{_widgets(m)}'
+        f'{_digital(m) if m.digital else ""}{_analog(m) if m.analog else ""}{_top(m)}{_effects(m, "over")}</Scene></WatchFace>')
     pretty = minidom.parseString(text).toprettyxml(indent="  ", encoding="utf-8").decode()
     # the indentation must not become part of the text shown on the watch
     return re.sub(r"<(Template|Upper)>.*?</\1>", lambda t: re.sub(r"\s*\n\s*", "", t[0]), pretty, flags=re.S)
@@ -300,11 +335,17 @@ def export(m: Dial, folder: Path) -> None:
 def resources(m: Dial) -> dict:
     """Name and image of every layer. The editor and the preview use the same names."""
     layers = {f"frame_{i}": q for i, q in enumerate(m.frames)}
-    for name in ("lit", "lit_background", "spot", "cap"):
+    for name in ("lit", "lit_background", "spot", "cap", "numerals"):
         if getattr(m, name):
             layers[name] = getattr(m, name)
     layers.update({_digit_name(c): i for c, i in m.digits.items()})
     layers.update({f"hand_{n}": p.image for n, p in m.hands.items()})
+    masks = {mask["resource"] for e in m.effects if (mask := m.mask(e))}
+    for layer in m.layers:
+        layers.update({name: image for name, image in layer.images.items() if name == layer.sprite["resource"] or layer.lit or name in masks})
+    for e in m.effects:
+        layers.update(e.images)
+    layers.update(m.masks())
     for w in m.widgets:
         layers.update(w.images)
     return layers

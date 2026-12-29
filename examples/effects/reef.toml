@@ -1,0 +1,37 @@
+# Diving watch: Japanese waves, bubbles and a domed crystal.
+[general]
+name = "Reef"
+id = "reef"
+
+[background]
+style = "waves"
+color = "#3f9fd0"
+color2 = "#06182a"
+ticks = "diver"
+tick_color = "#f2fbff"
+
+[light]
+strength = 1.7
+color = "#c8f0ff"
+on_background = "together"
+
+[hands]
+style = "plongeur"
+color2 = "#8fa3b5"
+accent = "#ff7a1f"
+seconds = "paddle"
+
+[info]
+battery = false
+y = 350
+
+[[effects]]
+kind = "bubbles"
+
+[[effects]]
+kind = "vignette"
+opacity = 0.6
+
+[[effects]]
+kind = "rim"
+place = "over"

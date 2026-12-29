@@ -10,8 +10,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import art, backgrounds, hands, lettering, widgets
+from . import art, backgrounds, effects, hands, layers, lettering, motion, widgets
 from .colors import CENTER, DIAGONAL, SCREEN, X, brighten, from_hsv, hex_rgb, mix, to_hsv, rgb8
+from .motion import placed as _placed
 
 FRAMES = 8  # color poses of the holo effect
 SPOT_SIDE = 1000  # the mask is larger than the screen so it can move
@@ -30,6 +31,11 @@ class Dial:
     digits: dict[str, Image.Image] = field(default_factory=dict)
     hands: dict[str, hands.Hand] = field(default_factory=dict)
     cap: Image.Image | None = None
+    numerals: Image.Image | None = None  # only when floating layers would cover them
+    coverage: np.ndarray | None = None  # where the artwork and the numerals are
+    pieces: dict[str, Image.Image] = field(default_factory=dict)  # what the editor needs to move the artwork at once
+    layers: list[layers.Layer] = field(default_factory=list)
+    effects: list[effects.Effect] = field(default_factory=list)
     widgets: list[widgets.Widget] = field(default_factory=list)
     boxes: dict[str, tuple[float, float, float, float]] = field(default_factory=dict)  # center and size of what can be dragged
 
@@ -40,6 +46,26 @@ class Dial:
     @property
     def analog(self) -> bool:
         return self.cfg["time"]["type"] != "digital"
+
+    def floating(self, place: str = "float") -> list[layers.Layer]:
+        return [i for i in self.layers if i.cfg["place"] == place]
+
+    def effects_at(self, place: str) -> list[effects.Effect]:
+        """The ones on the background go below everything that floats."""
+        return [e for e in self.effects if ("background" if e.cfg["on"] == "background" else e.cfg["place"]) == place]
+
+    def mask(self, e: effects.Effect) -> dict | None:
+        """The picture that limits an effect, or None if it covers the whole dial."""
+        if e.cfg["on"] == "artwork" and self.floating():
+            return self.floating()[-1].shape
+        if e.cfg["on"] == "everything" or not self.coverage.any():
+            return None
+        return {"resource": f'mask_{e.cfg["on"]}', "x": 0, "y": 0, "width": SCREEN, "height": SCREEN, "angle": 0, "move": {}}
+
+    def masks(self) -> dict[str, Image.Image]:
+        used = {mask["resource"] for e in self.effects if (mask := self.mask(e))}
+        shapes = {"mask_artwork": self.coverage, "mask_background": 1 - self.coverage}
+        return {name: _to_image(np.ones((SCREEN, SCREEN, 3)), shapes[name]) for name in used if name in shapes}
 
     def pills(self) -> list[tuple[str, int, int]]:
         """(kind, x, width) of each piece of information, centered on screen."""
@@ -106,15 +132,6 @@ def _numerals(op: dict, boxes: dict) -> Image.Image | None:
     return layer
 
 
-def _placed(image: Image.Image, x: float, y: float):
-    """alpha_composite arguments for an image centered on (x, y), cropping what falls off screen."""
-    x, y = round(x - image.width / 2), round(y - image.height / 2)
-    visible = (max(0, -x), max(0, -y), min(image.width, SCREEN - x), min(image.height, SCREEN - y))
-    if visible[0] >= visible[2] or visible[1] >= visible[3]:
-        return Image.new("RGBA", (1, 1)), (0, 0)
-    return image.crop(visible), (max(0, x), max(0, y))
-
-
 def _holo(rgb: np.ndarray, pose: float, op: dict) -> np.ndarray:
     """Strong colors go around the whole wheel, weak ones sway, and bright areas get a rainbow."""
     hue, saturation, value = to_hsv(rgb)
@@ -138,7 +155,9 @@ def _spot(size: int) -> Image.Image:
 def build(cfg: dict) -> Dial:
     # Moving a widget must not paint the artwork again, so the finished scene is kept for a while.
     parts = {name: cfg[name] for name in ("art", "background", "light", "numerals")}
-    files = [Path(f) for f in (cfg["art"]["file"], cfg["background"]["image"], cfg["numerals"]["font"]) if f and Path(f).is_file()]
+    parts["painted"] = {str(i): op for i, op in enumerate(cfg["layers"]) if op["file"] and layers.is_painted(op)}
+    parts["numerals_apart"] = any(op["file"] and op["place"] == "float" for op in cfg["layers"])
+    files = [Path(f) for f in (cfg["art"]["file"], cfg["background"]["image"], cfg["numerals"]["font"], *(op["file"] for op in parts["painted"].values())) if f and Path(f).is_file()]
     dial = _scene(json.dumps(parts), tuple((str(f), f.stat().st_mtime_ns) for f in files))
     dial = replace(dial, cfg=cfg, boxes=dict(dial.boxes), digits={}, hands={}, cap=None)
     if dial.digital:
@@ -146,6 +165,14 @@ def build(cfg: dict) -> Dial:
     if dial.analog:
         dial.hands = hands.prepare(cfg["hands"])
         dial.cap = hands.cap(cfg["hands"])
+    dial.layers = [layer for i, op in enumerate(cfg["layers"]) if not layers.is_painted(op) and (layer := layers.prepare(op, i, cfg["light"]))]
+    dial.effects = [effects.prepare(e, i) for i, e in enumerate(cfg["effects"])]
+    for layer in dial.layers:
+        number = layer.sprite["resource"].split("_")[1]
+        dial.boxes[f"layers.{number}"] = (layer.cfg["x"], layer.cfg["y"], layer.sprite["width"] - 2 * layers.MARGIN, layer.sprite["height"] - 2 * layers.MARGIN)
+    for i, e in enumerate(cfg["effects"]):
+        if place := effects.box(e):
+            dial.boxes[f"effects.{i}"] = place
     dial.widgets = [widgets.prepare(w, i) for i, w in enumerate(cfg["widgets"])]
     if dial.digital:
         dial.boxes["time"] = (cfg["time"]["x"], cfg["time"]["y"], sum(dial.digits[c].width for c in "00:00"), dial.digits["0"].height)
@@ -162,7 +189,13 @@ def _scene(parts: str, _files: tuple) -> Dial:
     cfg = json.loads(parts)
     light, boxes = cfg["light"], {}
     scene = backgrounds.prepare(cfg["background"])
+    for key, op in cfg["painted"].items():
+        if op["place"] == "background":
+            _paint_layer(scene, key, op, boxes)
     figure = art.prepare(cfg["art"])
+    pieces, above = {}, Image.new("RGBA", (SCREEN, SCREEN))
+    if figure:
+        pieces = {"backdrop": scene.convert("RGB"), "figure": figure, "above": above}
     coverage = np.zeros((SCREEN, SCREEN))
     if figure:
         scene.alpha_composite(art.shadow(figure, cfg["art"]["shadow"]))
@@ -171,9 +204,16 @@ def _scene(parts: str, _files: tuple) -> Dial:
         if area := figure.getchannel("A").point(lambda a: 255 * (a > 20)).getbbox():
             left, top, right, bottom = area
             boxes["art"] = ((left + right) / 2, (top + bottom) / 2, right - left, bottom - top)
+    for key, op in cfg["painted"].items():
+        if op["place"] == "artwork":
+            layer = _paint_layer(scene, key, op, boxes)
+            above.alpha_composite(layer)
+            coverage = np.maximum(coverage, np.asarray(layer.getchannel("A")) / 255)
     numerals = _numerals(cfg["numerals"], boxes)
     if numerals:
-        scene.alpha_composite(numerals)
+        if not cfg["numerals_apart"]:
+            scene.alpha_composite(numerals)
+            above.alpha_composite(numerals)
         coverage = np.maximum(coverage, np.asarray(numerals.getchannel("A")) / 255)
     rgb = _to_rgb(scene)
 
@@ -184,8 +224,20 @@ def _scene(parts: str, _files: tuple) -> Dial:
     else:
         dial = Dial(cfg, [_to_image(rgb)])
 
-    dial.boxes = boxes
+    dial.boxes, dial.coverage, dial.pieces = boxes, coverage, pieces
+    dial.numerals = numerals if cfg["numerals_apart"] else None
     return dial
+
+
+def _paint_layer(scene: Image.Image, key: str, op: dict, boxes: dict) -> Image.Image:
+    layer = layers.on_screen(op)
+    if op["shadow"]:
+        scene.alpha_composite(art.shadow(layer, op["shadow"]))
+    scene.alpha_composite(layer)
+    if area := layer.getchannel("A").getbbox():
+        left, top, right, bottom = area
+        boxes[f"layers.{key}"] = ((left + right) / 2, (top + bottom) / 2, right - left, bottom - top)
+    return layer
 
 
 def _with_soft_light(cfg: dict, rgb: np.ndarray, coverage: np.ndarray) -> Dial:
@@ -230,6 +282,19 @@ def snapshot(m: Dial, clock=(10, 8, 32), tilt=(-12.0, -14.0), angle=30.0) -> Ima
             mask.paste(m.spot.getchannel("A"), (round(corner + side * dx), round(corner + side * dy)))
             alpha = np.asarray(mask) / 255 * np.asarray(layer.getchannel("A"))
             canvas.paste(layer, (0, 0), Image.fromarray(alpha.astype("uint8")))
+    limit = m.cfg["light"]["max_tilt"]
+    wrist = tuple(float(np.clip(v / limit, -1, 1)) for v in tilt)
+    _draw_effects(m, canvas, "background", wrist, clock[2])
+    for layer in m.floating():
+        motion.paint(canvas, layer.sprite, layer.images[layer.sprite["resource"]], wrist, clock[2])
+        if layer.lit:
+            bright, spot = Image.new("RGBA", canvas.size), Image.new("RGBA", canvas.size)
+            motion.paint(bright, layer.shape, layer.images[layer.shape["resource"]], wrist, clock[2])
+            spot.paste(m.spot, (round(CENTER - SPOT_SIDE / 2 + dx), round(CENTER - SPOT_SIDE / 2 + dy)))
+            canvas.alpha_composite(motion.keep_inside(bright, spot))
+    if m.numerals:
+        canvas.alpha_composite(m.numerals)
+    _draw_effects(m, canvas, "under", wrist, clock[2])
     _draw_info(m, canvas)
     for w in m.widgets:
         widgets.draw(w, canvas)
@@ -237,10 +302,42 @@ def snapshot(m: Dial, clock=(10, 8, 32), tilt=(-12.0, -14.0), angle=30.0) -> Ima
         _draw_digital(m, canvas, f"{clock[0]:02d}:{clock[1]:02d}")
     if m.analog:
         _draw_hands(m, canvas, clock)
+    for layer in m.floating("top"):
+        motion.paint(canvas, layer.sprite, layer.images[layer.sprite["resource"]], wrist, clock[2])
+    _draw_effects(m, canvas, "over", wrist, clock[2])
     plate = Image.new("L", (SCREEN * 2, SCREEN * 2))
     ImageDraw.Draw(plate).ellipse((0, 0, SCREEN * 2 - 1, SCREEN * 2 - 1), fill=255)
     canvas.putalpha(plate.resize((SCREEN, SCREEN), Image.LANCZOS))
     return canvas
+
+
+def _draw_effects(m: Dial, canvas: Image.Image, place: str, wrist: tuple[float, float], t: float) -> None:
+    shapes = {**m.masks(), **{name: image for layer in m.layers for name, image in layer.images.items()}}
+    for e in m.effects_at(place):
+        whole = Image.new("RGBA", canvas.size)
+        for s in e.sprites:
+            motion.paint(whole, s, e.images[s["resource"]], wrist, t)
+        if mask := m.mask(e):
+            shape = Image.new("RGBA", canvas.size)
+            motion.paint(shape, mask, shapes[mask["resource"]], wrist, t)
+            motion.keep_inside(whole, shape)
+        canvas.alpha_composite(whole)
+
+
+def effect_sample(name: str) -> Image.Image:
+    """Thumbnail of an effect over a plain medal."""
+    canvas = Image.new("RGBA", (SCREEN, SCREEN), (24, 27, 38, 255))
+    medal = Image.new("RGBA", canvas.size)
+    ImageDraw.Draw(medal).ellipse((95, 95, 385, 385), fill=(116, 86, 48, 255))
+    canvas.alpha_composite(medal)
+    e = effects.prepare({**effects.defaults(name), "size": 1.3}, 0)
+    tilt = (.35, -.2) if "speed" not in effects.KINDS[name].uses else (0, 0)
+    for s in e.sprites:
+        motion.paint(canvas, s, e.images[s["resource"]], tilt, {"shine": 5.8, "storm": 7.9}.get(name, 32))
+    plate = Image.new("L", canvas.size)
+    ImageDraw.Draw(plate).ellipse((0, 0, SCREEN - 1, SCREEN - 1), fill=255)
+    canvas.putalpha(plate)
+    return canvas.resize((120, 120), Image.LANCZOS)
 
 
 def _draw_info(m: Dial, canvas: Image.Image) -> None:

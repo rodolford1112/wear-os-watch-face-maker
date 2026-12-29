@@ -24,12 +24,12 @@ def _data_url(image) -> str:
     return image.data_url
 
 
-def data(m: Dial) -> dict:
-    """Everything web/dial.js needs to draw."""
+def data(m: Dial, editing: bool = False) -> dict:
+    """Everything web/dial.js needs to draw. The editor also gets the artwork apart, to move it by hand."""
     light, time = m.cfg["light"], m.cfg["time"]
     return {
         "name": m.cfg["general"]["name"],
-        "images": {name: _data_url(i) for name, i in resources(m).items()},
+        "images": {name: _data_url(i) for name, i in {**resources(m), **(m.pieces if editing else {})}.items()},
         "frames": len(m.frames),
         "poses": FRAMES,
         "light": {k: light[k] for k in ("travel", "max_tilt")},
@@ -37,6 +37,8 @@ def data(m: Dial) -> dict:
         "ambient": m.cfg["ambient"],
         "time": {"digital": m.digital, "analog": m.analog, "x": time["x"], "y": time["y"], "format": time["format"]},
         "widgets": [{"x": w.cfg["x"], "y": w.cfg["y"], "parts": w.parts} for w in m.widgets],
+        "effects": {place: [{"sprites": e.sprites, "mask": m.mask(e), "number": int(e.sprites[0]["resource"].split("_")[1])} for e in m.effects_at(place)] for place in ("background", "under", "over")},
+        "layers": {place: [{"sprite": i.sprite, "lit": i.shape if i.lit else None} for i in m.floating(place)] for place in ("float", "top")},
         "samples": {name: sample for name, (_, sample) in {**widgets.TOKENS, **{f"{k} amount": v for k, v in widgets.SOURCES.items()}}.items()},
         "boxes": m.boxes,
         "pivots": {name: hand.pivot for name, hand in m.hands.items()},

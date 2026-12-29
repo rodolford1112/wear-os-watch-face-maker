@@ -12,6 +12,10 @@ from .colors import CENTER, SCREEN, brighten
 from .i18n import UserError
 
 EMPTY = (0, 0, 0, 0)
+FONTS = Path(__file__).parent / "fonts"
+# An [art] that changes nothing, for pictures that only use some of its options.
+PLAIN = {"file": "", "size": 480, "crop": "none", "remove_background": False, "tolerance": 12,
+         "brightness": 1.0, "contrast": 1.0, "saturation": 1.0, "darken_neutrals": 0.0}
 
 
 @functools.lru_cache(maxsize=16)
@@ -81,10 +85,8 @@ def _trim(image: Image.Image) -> Image.Image:
     return image.crop(box)
 
 
-def prepare(op: dict) -> Image.Image | None:
-    """A 480 x 480 layer holding only the artwork, or None if there is none."""
-    if not op["file"]:
-        return None
+def picture(op: dict) -> Image.Image:
+    """The picture with its settings applied, at its final size."""
     image = open_image(op["file"])
     if op["remove_background"]:
         image = remove_background(image, op["tolerance"])
@@ -102,6 +104,15 @@ def prepare(op: dict) -> Image.Image | None:
         ImageDraw.Draw(disc).ellipse((0, 0, disc.width - 1, disc.height - 1), fill=255)
         alpha = np.minimum(np.asarray(disc.resize(size, Image.LANCZOS)), np.asarray(image.getchannel("A")))
         image.putalpha(Image.fromarray(alpha))
+    return image
+
+
+def prepare(op: dict) -> Image.Image | None:
+    """A 480 x 480 layer holding only the artwork, or None if there is none."""
+    if not op["file"]:
+        return None
+    image = picture(op)
+    size = image.size
     layer = Image.new("RGBA", (SCREEN, SCREEN), EMPTY)
     # paste accepts positions off screen; alpha_composite does not
     layer.paste(image, (round(CENTER - size[0] / 2 + op["x"]), round(CENTER - size[1] / 2 + op["y"])))

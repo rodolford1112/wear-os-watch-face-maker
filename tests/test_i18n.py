@@ -4,7 +4,7 @@ import string
 import unittest
 from pathlib import Path
 
-from wristsmith import config, options, widgets
+from wristsmith import config, effects, layers, options, widgets
 from wristsmith.i18n import LANGUAGES, UserError, catalog, translate
 
 ROOT = Path(__file__).parent.parent
@@ -27,9 +27,11 @@ def option_texts():
                     yield pretty(c)
 
 
-def widget_texts():
-    for o in widgets.OPTIONS:
-        yield from (pretty(o.name), o.help)
+def list_texts():
+    for o in (*widgets.OPTIONS, *layers.OPTIONS, *effects.OPTIONS):
+        yield from (pretty(o.name), o.help, *map(pretty, o.choices))
+    yield from map(pretty, effects.SETS)
+    yield from effects.GROUPS
     yield from map(pretty, (*widgets.KINDS, *widgets.STYLES, *widgets.SETS))
     yield from widgets.GROUPS
 
@@ -38,6 +40,7 @@ def page_texts():
     yield from re.findall(r'data-(?:t|hint|label)="([^"]+)"', (CODE / "web/editor.html").read_text("utf-8"))
     script = (CODE / "web/editor.js").read_text("utf-8")
     yield from re.findall(r"\bt\('([^']+)'", (CODE / "web/drag.js").read_text("utf-8"))
+    yield from re.findall(r"\bpress\('([^']+)'", script)
     yield from re.findall(r"\b(?:t|busy)\('([^']+)'", script)
     yield from re.findall(r"\w+: '([A-Z][^']*)'", script.split("};")[0])
     yield from re.findall(r"\['(?:mine|examples)', '([^']+)'\]", script)
@@ -64,7 +67,7 @@ def fields(text):
 
 class Translations(unittest.TestCase):
     def test_every_text_has_a_translation_and_none_is_left_over(self):
-        used = {*option_texts(), *widget_texts(), *page_texts(), *code_messages(), *variant_names()}
+        used = {*option_texts(), *list_texts(), *page_texts(), *code_messages(), *variant_names()}
         self.assertGreater(len(used), 250)
         for language in LANGUAGES:
             if language != "en":
@@ -77,7 +80,7 @@ class Translations(unittest.TestCase):
             for source, text in catalog(language).items():
                 with self.subTest(language=language, text=source):
                     self.assertTrue(text.strip())
-                    if source not in {*option_texts(), *widget_texts()}:  # help texts are never formatted
+                    if source not in {*option_texts(), *list_texts()}:  # help texts are never formatted
                         self.assertEqual(fields(text), fields(source))
 
     def test_nested_errors_are_translated_whole(self):

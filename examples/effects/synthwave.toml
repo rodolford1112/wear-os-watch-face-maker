@@ -1,0 +1,42 @@
+# The eighties: a striped sun, a neon grid and an old television.
+[general]
+name = "Synthwave"
+id = "synthwave"
+
+[background]
+style = "sunset"
+color = "#ff4fa0"
+color2 = "#1a0a38"
+ticks = "none"
+
+[light]
+effect = "none"
+
+[time]
+type = "digital"
+font = "audiowide"
+size = 54
+y = 372
+finish = "neon"
+color = "#35e8ff"
+outline = "#0a2a4a"
+outline_width = 2.5
+
+[info]
+y = 434
+opacity = 0.0
+color = "#ffd0ee"
+
+[[effects]]
+kind = "twinkle"
+size = 0.8
+
+[[effects]]
+kind = "scanlines"
+place = "over"
+opacity = 0.35
+
+[[effects]]
+kind = "glare"
+place = "over"
+opacity = 0.28

@@ -23,13 +23,18 @@ FINISHES = ("plain", "metal", "chrome", "hollow", "striped", "neon", "holo", "st
 HANDS = (
     "classic", "baton", "blade", "sword", "leaf", "cathedral",
     "skeleton", "breguet", "arrow", "mercedes", "syringe", "neon",
+    "dauphine", "alpha", "lance", "spade", "louis", "plongeur", "snowflake",
+    "pencil", "cutout", "obelisk", "ladder", "hourglass", "lightning", "crescent",
+    "pixel", "wave", "circuit", "feather", "beads", "trident",
 )
-SECONDS = ("none", "thin", "crosshair", "lollipop", "arrow")
+SECONDS = ("none", "thin", "crosshair", "lollipop", "arrow", "needle", "paddle", "ring", "star", "moon")
 BACKGROUNDS = (
     "sunburst", "solid", "gradient", "vinyl", "guilloche",
-    "carbon", "honeycomb", "dots", "stars", "image",
+    "carbon", "honeycomb", "dots", "stars",
+    "brushed", "clous", "geneva", "waves", "marble",
+    "nebula", "topographic", "mosaic", "sunset", "wood", "image",
 )
-TICKS = ("none", "lines", "hours", "dots", "railroad")
+TICKS = ("none", "lines", "hours", "dots", "railroad", "diver", "numbers", "sector", "triangles", "segments")
 
 
 @dataclass(frozen=True)
@@ -170,7 +175,7 @@ def defaults() -> dict[str, Any]:
     return {**{
         section: {o.name: dict(o.default) if isinstance(o.default, dict) else o.default for o in options}
         for section, options in SECTIONS.items()
-    }, "widgets": []}
+    }, "layers": [], "effects": [], "widgets": []}
 
 
 def similar(name: str, valid) -> UserError | None:
@@ -218,17 +223,36 @@ def _check_positions(where: str, value: Any) -> dict[str, list[int]]:
     return checked
 
 
+def check_items(section: str, options: tuple[Option, ...], items: Any, limit: int, usual) -> list[dict[str, Any]]:
+    """Validate a list written as [[section]] blocks. usual(item, where) gives the values that are missing."""
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        raise UserError("Write each one under its own [[{section}]] line.", section=section)
+    if len(items) > limit:
+        raise UserError("Too many [[{section}]]: the limit is {limit}.", section=section, limit=limit)
+    by_name, checked = {o.name: o for o in options}, []
+    for number, item in enumerate(items, 1):
+        where = f"{section} {number}"
+        for name in item:
+            if name not in by_name:
+                raise UserError("[{section}] has no option {name}.", similar(name, by_name), section=where, name=repr(name))
+        whole = usual(item, where)
+        whole.update({name: check_value(where, by_name[name], value) for name, value in item.items()})
+        checked.append(whole)
+    return checked
+
+
 def check(data: dict[str, Any]) -> dict[str, Any]:
     """Fill in the missing values and refuse whatever does not exist."""
-    from . import widgets  # it needs the types declared here
+    from . import effects, layers, widgets  # they need the types declared here
 
+    lists = {"layers": layers, "effects": effects, "widgets": widgets}
     cfg = defaults()
     for section, values in data.items():
-        if section == "widgets":
-            cfg["widgets"] = widgets.check(values)
+        if section in lists:
+            cfg[section] = lists[section].check(values)
             continue
         if section not in SECTIONS:
-            raise UserError("Unknown section: [{section}].", similar(section, (*SECTIONS, "widgets")), section=section)
+            raise UserError("Unknown section: [{section}].", similar(section, (*SECTIONS, *lists)), section=section)
         if not isinstance(values, dict):
             raise UserError("[{section}] must be a section, with options inside.", section=section)
         by_name = {o.name: o for o in SECTIONS[section]}
@@ -258,18 +282,39 @@ def widgets_intro(widgets) -> list[str]:
     return [*lines, "", "`size`, `opacity` and the colors start with different values depending on the style.", ""]
 
 
+def layers_intro() -> list[str]:
+    return [
+        "## Layers", "",
+        "Extra pictures, up to 6, each under its own `[[layers]]` line. The first ones stay below the last ones:", "",
+        "```toml", "[[layers]]", 'file = "art/city.webp"', "size = 520", "depth = -14", "",
+        "[[layers]]", 'file = "art/hero.webp"', "size = 360", "depth = 22", "```", "",
+        "With opposite depths, the picture in front separates from the one behind when you move your wrist.", ""]
+
+
+def effects_intro(effects) -> list[str]:
+    lines = [
+        "## Effects", "",
+        "Up to 5 at once, each under its own `[[effects]]` line:", "",
+        "```toml", "[[effects]]", 'kind = "glare"', 'place = "over"', "opacity = 0.4", "```", "",
+        "| Kind | What it looks like | Options it uses |", "|---|---|---|"]
+    for name, kind in effects.KINDS.items():
+        lines.append(f"| `{name}` | {kind.paint.__doc__} | {', '.join(f'`{u}`' for u in kind.uses)} |")
+    return [*lines, "", "All of them use `on`, `place` and `opacity`. The colors and the strength start with different values depending on the kind.",
+            "The more things move, the more battery the watch uses. Effects rest while the always-on screen is showing.", ""]
+
+
 def markdown_table() -> str:
     """Contents of docs/options.md."""
-    from . import widgets
+    from . import effects, layers, widgets
 
     lines = [
         "# Options", "",
         "This page is generated by the program itself (`python -m wristsmith options`).",
         "The screen is 480 × 480 and its center is at (240, 240).", "",
     ]
-    for section, options in (*SECTIONS.items(), ("[widgets]", widgets.OPTIONS)):
-        if section == "[widgets]":
-            lines += widgets_intro(widgets)
+    for section, options in (*SECTIONS.items(), ("[layers]", layers.OPTIONS), ("[effects]", effects.OPTIONS), ("[widgets]", widgets.OPTIONS)):
+        if section[0] == "[":
+            lines += {"[layers]": layers_intro, "[effects]": lambda: effects_intro(effects), "[widgets]": lambda: widgets_intro(widgets)}[section]()
         lines += [f"## `[{section}]`", "", "| Option | Default | Values | What it does |", "|---|---|---|---|"]
         for o in options:
             if o.type in ("number", "integer"):

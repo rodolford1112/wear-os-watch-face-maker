@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image
 
-from . import apk, backgrounds, config, engine, hands, lettering, options, preview, watch, wff, widgets
+from . import apk, backgrounds, config, effects, engine, hands, layers, lettering, options, preview, watch, wff, widgets
 from .i18n import LANGUAGES, UserError, catalog, translate
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
@@ -52,6 +52,8 @@ def sample(kind: str, name: str) -> bytes:
         widgets.draw(w, whole)
         width, height = w.size
         image = whole.crop((240 - width // 2 - 2, 240 - height // 2 - 2, 240 + width // 2 + 2, 240 + height // 2 + 2))
+    elif kind == "effect" and name in effects.KINDS:
+        image = engine.effect_sample(name)
     else:
         raise UserError("Unknown sample.")
     memory = io.BytesIO()
@@ -60,9 +62,10 @@ def sample(kind: str, name: str) -> bytes:
 
 
 def schema() -> dict:
+    sections = {**options.SECTIONS, "layers": layers.OPTIONS, "effects": effects.OPTIONS}
     return {section: [{"name": o.name, "type": o.type, "default": o.default, "help": o.help, "low": o.low,
                        "high": o.high, "choices": o.choices or (options.FONTS if o.type == "font" else ())}
-                      for o in items] for section, items in options.SECTIONS.items()}
+                      for o in items] for section, items in sections.items()}
 
 
 class Workshop:
@@ -111,8 +114,8 @@ class Workshop:
 
     def save(self, cfg: dict) -> Path:
         """Write the TOML and bring outside pictures along, so the folder can be shared."""
-        for section, option in config.FILES:
-            path = Path(cfg[section][option])
+        for group, option in config.files(cfg):
+            path = Path(group[option])
             if not path.is_absolute() or not path.is_file():
                 continue
             if self.folder not in path.resolve().parents:
@@ -122,7 +125,7 @@ class Workshop:
                     copy = copy.with_name(f'{cfg["general"]["id"]}_{path.name}')
                 shutil.copyfile(path, copy)
                 path = copy
-            cfg[section][option] = path.resolve().relative_to(self.folder).as_posix()
+            group[option] = path.resolve().relative_to(self.folder).as_posix()
         self.folder.mkdir(parents=True, exist_ok=True)
         file = self.folder / f'{cfg["general"]["id"]}.toml'
         if file.exists():  # the previous version is kept
@@ -195,7 +198,8 @@ def _make_handler(workshop: Workshop):
             if parts == [""]:
                 return self._reply((preview.WEB / "editor.html").read_bytes(), TYPES[".html"])
             if parts == ["api", "start"]:
-                return self._json({"schema": schema(), "widgets": widgets.schema(), "faces": workshop.faces(), "defaults": options.defaults(), "languages": LANGUAGES})
+                return self._json({"schema": schema(), "widgets": widgets.schema(), "effects": effects.schema(),
+                                   "layers": {"defaults": layers.defaults(), "limit": layers.MAX_LAYERS}, "faces": workshop.faces(), "defaults": options.defaults(), "languages": LANGUAGES})
             if parts == ["api", "open"]:
                 return self._json(workshop.open(query.get("file", ""), query.get("variant")))
             if parts == ["api", "locale"]:
@@ -232,7 +236,7 @@ def _make_handler(workshop: Workshop):
             cfg = options.check(data)
             if path.path == "/api/draw":
                 with _drawing:
-                    return self._json(preview.data(engine.build(cfg)))
+                    return self._json(preview.data(engine.build(cfg), editing=True))
             if path.path == "/api/save":
                 return self._json({"message": self._t("Saved as {file}", file=workshop.save(cfg).name), "faces": workshop.faces()})
             if path.path == "/api/apk":

@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .colors import hex_rgb, mix, rgb8
 from .i18n import UserError
 from .lettering import FONTS as FONT_FOLDER
-from .options import Option, check_value, similar
+from .options import Option, check_items, check_value
 
 Q = 4  # everything is painted four times larger and then reduced
 MOON_FRAMES = 15  # one for every two days of the lunar month
@@ -186,30 +186,20 @@ def defaults(kind: str, style: str | None = None) -> dict[str, Any]:
 
 def check(items: Any) -> list[dict[str, Any]]:
     """Validate the [[widgets]] of a file and fill in what is missing."""
-    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
-        raise UserError("Write each widget under its own [[widgets]] line.")
-    checked = []
-    for number, item in enumerate(items, 1):
-        where = f"widgets {number}"
-        for name, value in item.items():
-            if name not in _BY_NAME:
-                raise UserError("[{section}] has no option {name}.", similar(name, _BY_NAME), section=where, name=repr(name))
+    def usual(item, where):
         if "kind" not in item:
             raise UserError("[{section}] needs a kind. Choose one of {choices}.", section=where, choices=", ".join(KINDS))
         kind = check_value(where, _BY_NAME["kind"], item["kind"])
-        style = item.get("style") or KINDS[kind].styles[0]
+        style = item.get("style", KINDS[kind].styles[0])
         if style not in KINDS[kind].styles:
             raise UserError("[{section}] {kind} can be drawn as {choices}.", section=where, kind=kind, choices=", ".join(KINDS[kind].styles))
-        whole = defaults(kind, style)
-        for name, value in item.items():
-            if name != "style":
-                whole[name] = check_value(where, _BY_NAME[name], value)
-        marks = KINDS[kind].marks
-        if style == "dial" and whole["names"] and len(_names(whole["names"])) != len(marks):
-            raise UserError("[{section}] names: write {count} words separated by commas.", section=where, count=len(marks))
-        checked.append(whole)
-    if len(checked) > MAX_WIDGETS:
-        raise UserError("Too many widgets: the limit is {limit}.", limit=MAX_WIDGETS)
+        return defaults(kind, style)
+
+    checked = check_items("widgets", OPTIONS, items, MAX_WIDGETS, usual)
+    for number, whole in enumerate(checked, 1):
+        marks = KINDS[whole["kind"]].marks
+        if whole["style"] == "dial" and whole["names"] and len(_names(whole["names"])) != len(marks):
+            raise UserError("[{section}] names: write {count} words separated by commas.", section=f"widgets {number}", count=len(marks))
     if sum(i["style"] == "slot" for i in checked) > MAX_SLOTS:
         raise UserError("The watch accepts up to {limit} widgets filled by apps.", limit=MAX_SLOTS)
     return checked
