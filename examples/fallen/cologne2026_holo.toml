@@ -1,0 +1,57 @@
+[general]
+name = "FalleN Cologne 2026 Holo"
+id = "fallen_cologne2026_holo"
+
+[art]
+file = "art/cologne2026_holo.webp"
+size = 480
+shadow = 0.0
+
+[background]
+style = "solid"
+color = "#12141e"
+ticks = "none"
+
+[light]
+effect = "holo"
+holo_neutrals = 0.16
+
+[time]
+type = "hands"
+size = 67
+y = 124
+
+[hands]
+style = "classic"
+accent = "#e12d23"
+
+[numerals]
+font = "gothic"
+outline_width = 2.2
+disc_radius = 28
+positions = { 12 = [240, 31], 3 = [443, 236], 6 = [240, 373], 9 = [27, 240] }
+finish = "holo"
+outline = "#3e3a38"
+disc = "pale"
+disc_color = "#403c3a"
+
+[info]
+y = 341
+
+[variants.digital]
+name = "Digital"
+time.type = "digital"
+art = { brightness = 1.25 }
+
+[variants.analog]
+name = "Analog"
+
+[variants.numbers]
+name = "12-3-6-9"
+numerals.show = "arabic"
+info = { y = 317 }
+
+[variants.roman]
+name = "XII-III-VI-IX"
+numerals.show = "roman"
+info = { y = 317 }

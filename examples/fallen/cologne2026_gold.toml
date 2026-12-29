@@ -1,0 +1,56 @@
+[general]
+name = "FalleN Cologne 2026 Gold"
+id = "fallen_cologne2026_gold"
+
+[art]
+file = "art/cologne2026_gold.webp"
+size = 480
+shadow = 0.0
+darken_neutrals = 0.4
+
+[background]
+style = "solid"
+color = "#14120e"
+ticks = "none"
+
+[light]
+effect = "soft"
+strength = 1.7
+
+[time]
+type = "hands"
+size = 67
+y = 124
+
+[hands]
+style = "classic"
+accent = "#e12d23"
+
+[numerals]
+font = "gothic"
+outline_width = 2.2
+disc_radius = 28
+positions = { 12 = [240, 31], 3 = [443, 236], 6 = [240, 373], 9 = [27, 240] }
+color = "#dcc060"
+disc = "dark"
+
+[info]
+y = 341
+
+[variants.digital]
+name = "Digital"
+time.type = "digital"
+art = { brightness = 1.25 }
+
+[variants.analog]
+name = "Analog"
+
+[variants.numbers]
+name = "12-3-6-9"
+numerals.show = "arabic"
+info = { y = 317 }
+
+[variants.roman]
+name = "XII-III-VI-IX"
+numerals.show = "roman"
+info = { y = 317 }

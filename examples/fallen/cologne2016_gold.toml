@@ -1,0 +1,55 @@
+[general]
+name = "FalleN Cologne 2016 Gold"
+id = "fallen_cologne2016_gold"
+
+[art]
+file = "art/cologne2016_gold.webp"
+size = 410
+y = -5
+
+[background]
+style = "sunburst"
+color = "#ffb84d"
+
+[light]
+effect = "soft"
+strength = 1.7
+
+[time]
+type = "hands"
+size = 43
+y = 55
+
+[hands]
+style = "classic"
+accent = "#e12d23"
+
+[numerals]
+font = "anton"
+finish = "metal"
+color = "#fac43c"
+outline = "#160e04"
+outline_width = 3.0
+size = 46
+
+[info]
+y = 440
+
+[variants.digital]
+name = "Digital"
+time.type = "digital"
+art = { brightness = 1.25, size = 390, y = 18 }
+background = { brightness = 1.25, ticks = "none" }
+
+[variants.analog]
+name = "Analog"
+
+[variants.numbers]
+name = "12-3-6-9"
+numerals.show = "arabic"
+info = { y = 426, gap = 80 }
+
+[variants.roman]
+name = "XII-III-VI-IX"
+numerals.show = "roman"
+info = { y = 426, gap = 80 }

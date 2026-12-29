@@ -1,0 +1,55 @@
+[general]
+name = "FalleN Copenhagen 2024 Holo"
+id = "fallen_copenhagen2024_holo"
+
+[art]
+file = "art/copenhagen2024_holo.webp"
+size = 374
+y = -25
+
+[background]
+style = "gradient"
+color = "#222438"
+color2 = "#12141e"
+tick_color = "#aaebfa"
+
+[light]
+effect = "holo"
+
+[time]
+type = "hands"
+size = 53
+y = 104
+
+[hands]
+style = "classic"
+accent = "#00cdc8"
+
+[numerals]
+font = "rajdhani"
+finish = "stars"
+color = "#5fc8ff"
+color2 = "#ff5fd0"
+outline = "#3a3c4e"
+
+[info]
+y = 425
+
+[variants.digital]
+name = "Digital"
+time.type = "digital"
+art = { brightness = 1.25 }
+background = { brightness = 1.25, ticks = "none" }
+
+[variants.analog]
+name = "Analog"
+
+[variants.numbers]
+name = "12-3-6-9"
+numerals.show = "arabic"
+info = { y = 426, gap = 80 }
+
+[variants.roman]
+name = "XII-III-VI-IX"
+numerals.show = "roman"
+info = { y = 426, gap = 80 }

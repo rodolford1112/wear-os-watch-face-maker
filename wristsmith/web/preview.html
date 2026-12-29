@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watch face preview</title>
+<style>
+  body { margin: 0; padding: 32px 20px 60px; background: #1a1b1d; color: #dcd8cf; font: 15px/1.5 system-ui, sans-serif; }
+  header { max-width: 1120px; margin: 0 auto 28px; display: flex; flex-wrap: wrap; gap: 8px 32px; justify-content: space-between; }
+  p { margin: 0; }
+  label { cursor: pointer; }
+  input { accent-color: #d8a648; }
+  main { max-width: 1120px; margin: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 36px 28px; }
+  figure { margin: 0; text-align: center; }
+  canvas { width: 100%; box-sizing: border-box; border: 10px solid #2c2d31; border-radius: 50%; outline: 1px solid #45464c; outline-offset: -1px; display: block; }
+  figcaption { margin-top: 12px; }
+</style>
+<header>
+  <p>Move the mouse, or drag your finger, to tilt your wrist.</p>
+  <label><input type="checkbox" id="ambient"> Always-on screen</label>
+</header>
+<main></main>
+<script>
+/*DIAL_JS*/
+const dials = /*DATA*/[].map(data => {
+  const figure = document.createElement('figure'), canvas = document.createElement('canvas'), name = document.createElement('figcaption');
+  name.textContent = data.name;
+  figure.append(canvas, name);
+  document.querySelector('main').append(figure);
+  const dial = new Dial(canvas);
+  dial.load(data);
+  // redraw only what is in sight, so pages with dozens of dials stay light
+  new IntersectionObserver(([e]) => { dial.visible = e.isIntersecting; }).observe(canvas);
+  return dial;
+});
+const ambient = document.getElementById('ambient');
+(function frame(t) {
+  wrist.move(t || 0);
+  const now = new Date();
+  for (const dial of dials) if (dial.visible) dial.draw(now, ambient.checked);
+  requestAnimationFrame(frame);
+})();
+</script>
+</html>

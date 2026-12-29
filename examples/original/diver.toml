@@ -1,0 +1,36 @@
+# Diving watch: blue dial, a disc on the hour hand and luminous dots.
+[general]
+name = "Diver"
+id = "diver"
+
+[background]
+style = "gradient"
+color = "#06122a"
+color2 = "#1f63a8"
+ticks = "hours"
+tick_color = "#dff5e4"
+
+[light]
+strength = 1.7
+color = "#a8d8ff"
+on_background = "together"
+
+[hands]
+style = "mercedes"
+lume = "#dff5e4"
+accent = "#ff8a1f"
+seconds = "lollipop"
+
+[numerals]
+show = "arabic"
+font = "russo"
+size = 44
+distance = 172
+finish = "plain"
+color = "#dff5e4"
+outline = "#06122a"
+outline_width = 2.0
+
+[info]
+battery = false
+y = 330

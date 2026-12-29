@@ -1,0 +1,20 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+.vscode/
+.idea/
+.claude/
+
+# personal work
+/my_faces/
+/output/
+*.toml.bak
+
+# never publish your signing key
+*.p12
+*.jks
+*.keystore
+*.password
+*.apk

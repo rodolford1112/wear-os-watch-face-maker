@@ -1,0 +1,31 @@
+# Arcade style digital: a starry sky and neon digits.
+[general]
+name = "Arcade"
+id = "arcade"
+
+[background]
+style = "stars"
+color = "#8f6bff"
+color2 = "#0a0618"
+brightness = 1.4
+ticks = "dots"
+tick_color = "#ff4fd8"
+
+[light]
+effect = "soft"
+
+[time]
+type = "digital"
+font = "orbitron"
+size = 82
+y = 222
+finish = "neon"
+color = "#ff3fc8"
+outline = "#3a0a3a"
+outline_width = 2.5
+
+[info]
+steps = true
+y = 330
+color = "#8ff0ff"
+background = "#1a0f38"
