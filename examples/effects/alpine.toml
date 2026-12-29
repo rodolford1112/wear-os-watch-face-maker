@@ -1,0 +1,53 @@
+# Four pictures at different depths: tilt your wrist and the mountains separate.
+[general]
+name = "Alpine night"
+id = "alpine"
+
+[background]
+style = "gradient"
+color = "#0a1230"
+color2 = "#27468c"
+ticks = "none"
+
+[light]
+effect = "none"
+
+[hands]
+style = "alpha"
+color = "#f4f8ff"
+color2 = "#a9b8d8"
+accent = "#ffb454"
+seconds = "ring"
+
+[info]
+y = 408
+color = "#dfe9ff"
+
+[[layers]]
+file = "art/peaks.webp"
+size = 580
+y = 301
+depth = -16
+shadow = 0.0
+
+[[layers]]
+file = "art/hills.webp"
+size = 560
+y = 381
+depth = 6
+shadow = 0.3
+
+[[layers]]
+file = "art/pines.webp"
+size = 580
+y = 412
+depth = 26
+shadow = 0.4
+
+[[effects]]
+kind = "aurora"
+on = "background"
+size = 1.1
+
+[[effects]]
+kind = "snow"

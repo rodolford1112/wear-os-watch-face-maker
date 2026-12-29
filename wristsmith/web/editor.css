@@ -66,6 +66,8 @@ h3 { margin: 20px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--dim);
 .chosen .row { margin: 0 0 16px; }
 .swatches.widget button { min-height: 92px; cursor: grab; touch-action: pan-y; user-select: none; }
 .swatches.widget img { max-height: 56px; pointer-events: none; }
+.swatches.effect img { max-height: 74px; border-radius: 50%; }
+.chosen .row { flex-wrap: wrap; }
 .sets { display: flex; flex-wrap: wrap; gap: 7px; }
 .ghost { position: fixed; z-index: 9; pointer-events: none; transform: translate(-50%, -50%); opacity: .85; }
 

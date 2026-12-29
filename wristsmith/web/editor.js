@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const SECTIONS = {
   art: 'Artwork', background: 'Background', light: 'Light', time: 'Time', hands: 'Hands',
-  numerals: 'Numerals', widgets: 'Widgets', info: 'Information', ambient: 'Always-on', general: 'Name',
+  numerals: 'Numerals', layers: 'Layers', effects: 'Effects', widgets: 'Widgets', info: 'Information', ambient: 'Always-on', general: 'Name',
 };
 // options that do nothing because of another choice stay hidden
 const SOFT = ['color', 'strength', 'shade', 'size', 'travel', 'max_tilt', 'rest_tilt', 'on_background', 'invert_x', 'invert_y'];
@@ -15,11 +15,16 @@ const VISIBLE = {
   numerals: (o, c) => o === 'show' || (c.show !== 'none' && usesColor(o, c)
     && (!['disc_radius', 'disc_color'].includes(o) || c.disc !== 'none')),
   info: (o, c) => o !== 'steps_text' || c.steps,
+  layers: (o, c) => o === 'file' || (c.file && (o === 'tolerance' ? c.remove_background : o === 'motion' ? floats(c)
+    : o === 'depth' ? floats(c) && !['still', 'spin', 'spin_back'].includes(c.motion) : o === 'speed' ? floats(c) && !['still', 'tilt', 'turn'].includes(c.motion)
+      : o !== 'light' || (c.place === 'float' && cfg.light.effect === 'soft'))),
+  effects: (o, c) => ['on', 'opacity'].includes(o) || (o === 'place' ? c.on !== 'background' : effectKinds.kinds[c.kind].uses.includes(o)),
   widgets: (o, c) => o === 'names' ? c.style === 'dial' : o === 'icon' ? kinds.kinds[c.kind].icon && !['window', 'moon', 'slot'].includes(c.style)
     : o === 'label' ? !['moon', 'slot'].includes(c.style) : o === 'text_color' ? c.style !== 'moon'
       : o === 'background' ? !['text', 'bar', 'moon'].includes(c.style) : o === 'opacity' ? !['text', 'bar'].includes(c.style)
         : o === 'style' ? kinds.kinds[c.kind].styles.length > 1 : o !== 'kind',
 };
+const floats = c => ['float', 'top'].includes(c.place);
 function usesColor(o, c) {
   if (o === 'color2') return ['chrome', 'hollow', 'striped', 'stars'].includes(c.finish);
   return o !== 'color' || c.finish !== 'holo';
@@ -28,20 +33,21 @@ const SAMPLES = { 'hands.style': 'hands', 'background.style': 'background', 'tim
 
 let schema, faces, cfg, section = 'art', changed = false;
 let language = 'en', catalog = {};
-let kinds, selected = '';  // selected: what is marked on the screen, such as "widgets.0" or "art"
+let kinds, effectKinds, layerInfo;  // what the program knows about the lists
+let selected = '';  // what is marked on the screen, such as "widgets.0" or "art"
+const LISTS = ['layers', 'effects', 'widgets'];
 const dial = new Dial($('screen'));
-const widgetNumber = () => selected.startsWith('widgets.') ? +selected.split('.')[1] : -1;
-const target = () => section === 'widgets' ? cfg.widgets[widgetNumber()] : cfg[section];
+const itemNumber = list => selected.startsWith(`${list}.`) ? +selected.split('.')[1] : -1;
+const target = () => LISTS.includes(section) ? cfg[section][itemNumber(section)] : cfg[section];
+const fileName = path => path.split(/[\\/]/).pop();
 
 const t = text => catalog[text] || text;
 const pretty = name => (name[0].toUpperCase() + name.slice(1)).replaceAll('_', ' ');
 
-async function ask(path, body, signal) {
-  const options = { headers: { 'X-Wristsmith': '1', 'X-Language': language }, signal };
+async function ask(path, body) {
+  const options = { headers: { 'X-Wristsmith': '1', 'X-Language': language } };
   if (body !== undefined) Object.assign(options, { method: 'POST', body: body instanceof Blob ? body : JSON.stringify(body) });
-  const response = await fetch(path, options).catch(e => {
-    throw e.name === 'AbortError' ? e : new Error(t('The editor was closed. Open the program again.'));
-  });
+  const response = await fetch(path, options).catch(() => { throw new Error(t('The editor was closed. Open the program again.')); });
   const data = await response.json();
   if (data.error) throw new Error(data.error);
   return data;
@@ -72,23 +78,27 @@ function say(text, isError = false, where = 'status') {
   $(where).classList.toggle('error', isError);
 }
 
-let timer, pending;
+// One drawing at a time. While it is being made, dial.offset and dial.zoom show the changes made by hand.
+let timer = 0, drawing = false, again = false, epoch = 0;  // epoch changes when a drawing on its way no longer applies
 function redraw(now = false) {
+  if (drawing) { again = true; return; }
+  if (timer && !now) return;
   clearTimeout(timer);
   timer = setTimeout(async () => {
-    pending?.abort();
-    pending = new AbortController();
-    const mine = pending, sent = JSON.stringify(cfg), places = positions();
+    timer = 0;
+    drawing = true;
+    const mine = epoch, sent = JSON.stringify(cfg), places = positions();
     try {
-      const data = await ask('/api/draw', new Blob([sent]), mine.signal);
-      if (mine !== pending) return;
-      await dial.load(data);
-      drawn = places;
-      say('');
-    } catch (e) {
-      if (e.name !== 'AbortError') say(e.message, true);
-    }
-  }, now ? 0 : 160);
+      const data = await ask('/api/draw', new Blob([sent]));
+      if (mine === epoch) {
+        await dial.load(data);
+        drawn = places;
+        say('');
+      }
+    } catch (e) { say(e.message, true); }
+    drawing = false;
+    if (again) { again = false; redraw(true); }
+  }, now ? 0 : 60);
 }
 
 function change(option, value, rebuild = false) {
@@ -161,7 +171,7 @@ function field(o) {
         change(o, (await ask('/api/art?name=' + encodeURIComponent(f.name), f)).file, true);
       } catch (e) { say(e.message, true); }
     };
-    box.append(make('div', { className: 'file' }, make('span', { textContent: value.split(/[\\/]/).pop() || t('No picture') }), remove, choose, input));
+    box.append(make('div', { className: 'file' }, make('span', { textContent: fileName(value) || t('No picture') }), remove, choose, input));
   } else if (o.type === 'positions') {
     const text = make('input', { type: 'text', id, value: Object.entries(value).map(([h, p]) => `${h}: ${p.join(',')}`).join('; '), placeholder: '6: 240,373; 3: 443,236' });
     text.onchange = () => {
@@ -193,41 +203,62 @@ function restyle(item, style) {
   for (const [name, value] of Object.entries(all[style])) if (!['kind', 'style', 'x', 'y'].includes(name) && item[name] === all[item.style][name]) item[name] = value;
 }
 
-function widgetPanel() {
-  const parts = [], number = widgetNumber(), chosen = cfg.widgets[number];
-  if (cfg.widgets.length) {
-    parts.push(make('div', { className: 'placed' }, ...cfg.widgets.map((w, i) => {
-      const b = make('button', { type: 'button', textContent: t(pretty(w.kind)), onclick: () => choose(`widgets.${i}`) });
+const press = (label, onclick, attributes = {}) => make('button', { type: 'button', textContent: t(label), onclick, ...attributes });
+
+// what is already on the dial, and the settings of the chosen one
+function placedPanel(list, options) {
+  const parts = [], items = cfg[list], number = itemNumber(list), chosen = items[number];
+  if (items.length) {
+    parts.push(make('div', { className: 'placed' }, ...items.map((item, i) => {
+      const b = press('', () => choose(`${list}.${i}`), { textContent: list === 'layers' ? fileName(item.file) || t('No picture') : t(pretty(item.kind)) });
       b.setAttribute('aria-pressed', i === number);
       return b;
     })));
   }
   if (chosen) {
-    parts.push(make('div', { className: 'chosen' },
-      make('div', { className: 'row' }, make('button', { type: 'button', textContent: t('Add another'), onclick: () => choose('') }),
-        make('button', { type: 'button', textContent: t('Remove'), onclick: () => removeWidget(number) }),
-        make('button', { type: 'button', textContent: t('Duplicate'), onclick: () => addWidget({ ...chosen, x: Math.min(460, chosen.x + 24), y: Math.min(460, chosen.y + 24) }) })),
-      ...kinds.options.filter(o => VISIBLE.widgets(o.name, chosen)).map(field)));
+    const row = [press('Add another', () => choose('')), press('Remove', () => removeItem(list, number)), press('Duplicate', () => addItem(list, { ...chosen, x: Math.min(460, chosen.x + 24), y: Math.min(460, chosen.y + 24) }))];
+    if (list !== 'widgets' && items.length > 1) {
+      row.push(press('Send back', () => reorder(list, number, -1), { disabled: !number }), press('Bring forward', () => reorder(list, number, 1), { disabled: number === items.length - 1 }));
+    }
+    parts.push(make('div', { className: 'chosen' }, make('div', { className: 'row' }, ...row), ...options.filter(o => VISIBLE[list](o.name, chosen)).map(field)));
   }
-  parts.push(make('p', { textContent: t('Drag one to the screen, or click to add it.') }), make('h3', { textContent: t('Ready-made sets') }),
-    make('div', { className: 'sets' }, ...Object.entries(kinds.sets).map(([name, items]) =>
-      make('button', { type: 'button', textContent: t(pretty(name)), onclick: () => addSet(items) }))));
-  for (const [title, names] of Object.entries(kinds.groups)) {
-    parts.push(make('h3', { textContent: t(title) }), make('div', { className: 'swatches widget' }, ...names.map(name => {
-      const b = make('button', { type: 'button' }, make('img', { src: `/sample/widget/${name}`, alt: '', draggable: false }), t(pretty(name)));
+  return parts;
+}
+
+function catalogPanel(list, info, sample) {
+  const parts = [make('h3', { textContent: t('Ready-made sets') }),
+    make('div', { className: 'sets' }, ...Object.entries(info.sets).map(([name, items]) => press(pretty(name), () => addSet(list, items))))];
+  for (const [title, names] of Object.entries(info.groups)) {
+    parts.push(make('h3', { textContent: t(title) }), make('div', { className: `swatches widget ${sample}` }, ...names.map(name => {
+      const b = make('button', { type: 'button' }, make('img', { src: `/sample/${sample}/${name}`, alt: '', draggable: false }), t(pretty(name)));
       b.dataset.kind = name;
-      dragFromPanel(b, name);
+      dragFromPanel(b, at => addKind(list, name, at));
       return b;
     })));
   }
   return parts;
 }
 
+function layerPanel() {
+  const input = make('input', { type: 'file', accept: '.png,.webp,.jpg,.jpeg', multiple: true, hidden: true });
+  input.onchange = () => addPictures([...input.files]);
+  const actions = [press('Add pictures…', () => input.click()), input];
+  if (cfg.art.file) actions.push(press('Make the artwork float', floatArtwork));
+  return [...placedPanel('layers', schema.layers), make('p', { textContent: t('Stack pictures at different depths: when you tilt your wrist, the one in front separates from the ones behind.') }),
+    make('div', { className: 'sets' }, ...actions)];
+}
+
+const PANELS = {
+  layers: layerPanel,
+  effects: () => [...placedPanel('effects', schema.effects), make('p', { textContent: t('Click an effect to add it. You can combine up to five.') }), ...catalogPanel('effects', effectKinds, 'effect')],
+  widgets: () => [...placedPanel('widgets', kinds.options), make('p', { textContent: t('Drag one to the screen, or click to add it.') }), ...catalogPanel('widgets', kinds, 'widget')],
+};
+
 function buildPanel() {
   const scroll = $('panel').scrollTop, focused = document.activeElement?.id;
   const visible = VISIBLE[section] || (() => true);
   $('panel').replaceChildren(make('h2', { textContent: t(SECTIONS[section]) }), ...note(),
-    ...(section === 'widgets' ? widgetPanel() : schema[section].filter(o => visible(o.name, cfg[section])).map(field)));
+    ...(PANELS[section] ? PANELS[section]() : schema[section].filter(o => visible(o.name, cfg[section])).map(field)));
   $('panel').scrollTop = scroll;
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
@@ -270,6 +301,8 @@ async function open(newFace) {
     opened = { face: $('face').value, variant: $('variant').value };
     changed = false;
     selected = '';
+    drawn = {};
+    epoch++;
     forget();
     buildPanel();
     redraw(true);
@@ -312,7 +345,7 @@ addEventListener('beforeunload', e => { if (changed) e.preventDefault(); });
 
 async function start() {
   const initial = await ask('/api/start');
-  ({ schema, faces, defaults, widgets: kinds } = initial);
+  ({ schema, faces, defaults, widgets: kinds, effects: effectKinds, layers: layerInfo } = initial);
   $('language').replaceChildren(...Object.entries(initial.languages).map(([code, name]) => new Option(name, code)));
   await setLanguage($('language').value = firstLanguage(initial.languages));
   cfg = structuredClone(defaults);

@@ -1,0 +1,50 @@
+# Gears that turn against each other over Geneva stripes.
+[general]
+name = "Gears"
+id = "gears"
+
+[background]
+style = "geneva"
+color = "#7d8794"
+color2 = "#14171c"
+ticks = "sector"
+tick_color = "#e6d3a3"
+
+[light]
+strength = 1.7
+on_background = "together"
+
+[hands]
+style = "cutout"
+color = "#fff4d8"
+color2 = "#b99a5c"
+accent = "#d8402c"
+seconds = "moon"
+
+[info]
+date = false
+battery = false
+
+[[layers]]
+file = "art/gear_steel.webp"
+x = 332
+y = 316
+size = 180
+motion = "spin_back"
+speed = 1.5
+
+[[layers]]
+file = "art/gear_brass.webp"
+x = 178
+y = 204
+size = 268
+motion = "spin"
+
+[[effects]]
+kind = "sheen"
+opacity = 0.35
+
+[[effects]]
+kind = "window"
+place = "over"
+opacity = 0.25

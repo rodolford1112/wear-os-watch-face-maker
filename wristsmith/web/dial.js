@@ -21,6 +21,9 @@ const loadImage = url => new Promise((resolve, reject) => {
   i.src = url;
 });
 
+// The formulas of motion.py. They come from the program itself, never from a file.
+const compile = formula => new Function('tx', 'ty', 't', `const { sin, cos, abs, floor } = Math, fract = v => v - floor(v); return ${formula};`);
+
 class Dial {
   static language = navigator.language;
 
@@ -31,7 +34,9 @@ class Dial {
     this.buffer.width = this.buffer.height = SCREEN;
     this.a = this.buffer.getContext('2d');
     this.d = null;
-    this.offset = () => [0, 0];  // the editor uses it to move parts before they are drawn again
+    // the editor uses these to move and resize parts before they are drawn again
+    this.offset = () => [0, 0];
+    this.zoom = () => 1;
   }
 
   async load(data) {
@@ -39,6 +44,84 @@ class Dial {
     const ready = await Promise.all(names.map(n => loadImage(data.images[n])));
     this.img = Object.fromEntries(names.map((n, i) => [n, ready[i]]));
     this.d = data;
+    this.moves = new Map();
+  }
+
+  // t runs by the real clock, so the effects go on even when the hands are stopped
+  now() {
+    const limit = v => clamp(v / this.d.light.max_tilt, -1, 1);
+    return [limit(wrist.x), limit(wrist.y), Date.now() / 1000 % 60];
+  }
+
+  // (cx, cy) is the center of a part as it was drawn
+  shift(c, id, cx, cy) {
+    const [dx, dy] = this.offset(id), zoom = this.zoom(id);
+    c.translate(cx + dx, cy + dy);
+    c.scale(zoom, zoom);
+    c.translate(-cx, -cy);
+  }
+
+  sprite(c, s, at, brightness = 1, [dx, dy] = [0, 0], zoom = 1) {
+    const now = {};
+    for (const [name, formula] of Object.entries(s.move)) {
+      if (!this.moves.has(formula)) this.moves.set(formula, compile(formula));
+      now[name] = this.moves.get(formula)(...at);
+    }
+    const alpha = clamp(now.alpha ?? 1, 0, 1) * brightness, scale = (now.scale ?? 1) * zoom;
+    if (alpha <= 0) return;
+    c.save();
+    c.globalAlpha = alpha;
+    c.translate((now.x ?? s.x) + dx + s.width / 2, (now.y ?? s.y) + dy + s.height / 2);
+    c.rotate((now.angle ?? s.angle) * Math.PI / 180);
+    c.scale(scale, scale);
+    c.drawImage(this.img[s.resource], -s.width / 2, -s.height / 2);
+    c.restore();
+  }
+
+  clean() {
+    const { a } = this;
+    a.globalAlpha = 1;
+    a.globalCompositeOperation = 'source-over';
+    a.clearRect(0, 0, SCREEN, SCREEN);
+    return a;
+  }
+
+  effects(place) {
+    const { x, a } = this, at = this.now();
+    for (const e of this.d.effects[place]) {
+      const shift = this.offset(`effects.${e.number}`);
+      if (!e.mask) {
+        for (const s of e.sprites) this.sprite(x, s, at, 1, shift);
+        continue;
+      }
+      this.clean();
+      for (const s of e.sprites) this.sprite(a, s, at, 1, shift);
+      a.globalCompositeOperation = 'destination-in';
+      const layer = e.mask.resource.match(/^layer_(\d+)/);
+      this.sprite(a, e.mask, at, 1, layer ? this.offset(`layers.${layer[1]}`) : [0, 0], layer ? this.zoom(`layers.${layer[1]}`) : 1);
+      a.globalCompositeOperation = 'source-over';
+      x.globalAlpha = 1;
+      x.drawImage(this.buffer, 0, 0);
+    }
+  }
+
+  layers(place, brightness) {
+    const { x, a, d, img } = this, at = this.now();
+    for (const { sprite, lit } of d.layers[place]) {
+      const id = `layers.${sprite.resource.split('_')[1]}`, shift = this.offset(id), zoom = this.zoom(id);
+      this.sprite(x, sprite, at, brightness, shift, zoom);
+      if (!lit) continue;
+      this.clean();
+      this.sprite(a, lit, at, 1, shift, zoom);
+      a.globalCompositeOperation = 'destination-in';
+      const corner = HALF - img.spot.width / 2;
+      a.drawImage(img.spot, corner + at[0] * d.light.travel, corner + at[1] * d.light.travel);
+      a.globalCompositeOperation = 'source-over';
+      x.globalAlpha = brightness;
+      x.drawImage(this.buffer, 0, 0);
+    }
+    x.globalAlpha = brightness;
+    if (place === 'float' && img.numerals) x.drawImage(img.numerals, 0, 0);
   }
 
   draw(now, ambient = false) {
@@ -48,17 +131,33 @@ class Dial {
     x.fillStyle = '#000';
     x.fillRect(0, 0, SCREEN, SCREEN);
     this.art(brightness);
+    if (!ambient) this.effects('background');
+    this.layers('float', brightness);
+    if (!ambient) this.effects('under');
+    x.globalAlpha = 1;
     if (!ambient) this.info(now);
     this.widgets(now, ambient ? d.ambient.widgets : 1);
     x.globalAlpha = ambient ? d.ambient.time : 1;
     if (d.time.digital) this.digital(now);
     if (d.time.analog) this.analog(now, ambient);
+    this.layers('top', brightness);
+    if (!ambient) this.effects('over');
     x.globalAlpha = 1;
   }
 
   art(brightness) {
     const { x, a, d, img } = this;
     x.globalAlpha = brightness;
+    const [dx, dy] = this.offset('art');
+    if (img.figure && (dx || dy || this.zoom('art') !== 1)) {  // being moved by hand: no light until it is drawn again
+      x.drawImage(img.backdrop, 0, 0);
+      x.save();
+      this.shift(x, 'art', ...d.boxes.art);
+      x.drawImage(img.figure, 0, 0);
+      x.restore();
+      x.drawImage(img.above, 0, 0);
+      return;
+    }
     x.drawImage(img.frame_0, 0, 0);
     if (d.frames > 1) {
       const angle = wrist.x * 1.6 + wrist.y * 0.6, turn = ((angle + 90) / 360 % 1 + 1) % 1;
@@ -123,7 +222,7 @@ class Dial {
     const { x, d, img } = this, live = this.live(now), turn = degrees => degrees * Math.PI / 180;
     d.widgets.forEach((widget, number) => {
       x.save();
-      x.translate(...this.offset(`widgets.${number}`));
+      this.shift(x, `widgets.${number}`, widget.x, widget.y);
       for (const p of widget.parts) {
         const amount = p.source ? live[`${p.source} amount`] : 1;
         x.globalAlpha = brightness * (p.opacity ?? 1);
@@ -166,9 +265,11 @@ class Dial {
     if (d.time.format === '12') h = h % 12 || 12;
     const glyphs = [...`${String(h).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`]
       .map(c => img['digit_' + (c === ':' ? 'colon' : c)]);
-    const [dx, dy] = this.offset('time');
-    let px = d.time.x + dx - glyphs.reduce((s, i) => s + i.width, 0) / 2;
-    for (const i of glyphs) { x.drawImage(i, px, d.time.y + dy - i.height / 2); px += i.width; }
+    let px = d.time.x - glyphs.reduce((s, i) => s + i.width, 0) / 2;
+    x.save();
+    this.shift(x, 'time', d.time.x, d.time.y);
+    for (const i of glyphs) { x.drawImage(i, px, d.time.y - i.height / 2); px += i.width; }
+    x.restore();
   }
 
   analog(now, ambient) {

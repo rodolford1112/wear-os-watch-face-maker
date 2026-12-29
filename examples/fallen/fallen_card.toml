@@ -1,0 +1,45 @@
+# Two depths and a holographic film, like a trading card.
+[general]
+name = "FalleN Holo Card"
+id = "fallen_holo_card"
+
+[background]
+style = "mosaic"
+color = "#d8a83c"
+color2 = "#1a1426"
+brightness = 0.8
+ticks = "none"
+
+[light]
+strength = 1.6
+on_background = "opposite"
+
+[hands]
+style = "dauphine"
+color = "#fff3cf"
+color2 = "#c79a3e"
+accent = "#ff4fa0"
+seconds = "star"
+
+[info]
+y = 424
+
+[[layers]]
+file = "art/rio2022_gold.webp"
+size = 384
+y = 222
+depth = 22
+shadow = 0.9
+
+[[effects]]
+kind = "oil"
+on = "artwork"
+opacity = 0.35
+
+[[effects]]
+kind = "glitter"
+
+[[effects]]
+kind = "glare"
+place = "over"
+opacity = 0.32

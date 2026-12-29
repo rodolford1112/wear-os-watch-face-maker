@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .i18n import UserError
-from . import widgets
+from . import effects, layers, widgets
 from .options import SECTIONS, check
 
 FILES = (("art", "file"), ("background", "image"), ("time", "font"), ("numerals", "font"))
@@ -66,11 +66,17 @@ def load_all(path: str | Path, only: list[str] | None = None) -> list[dict]:
     return [load(path, v) for v in names] if names else [load(path)]
 
 
+def files(cfg: dict):
+    """(group of options, name) of everything that may be a path."""
+    yield from ((cfg[section], name) for section, name in FILES)
+    yield from ((layer, "file") for layer in cfg["layers"])
+
+
 def resolve_paths(cfg: dict, folder: Path) -> dict:
-    for section, name in FILES:
-        value = cfg[section][name]
+    for group, name in files(cfg):
+        value = group[name]
         if value and (name != "font" or value.lower().endswith((".ttf", ".otf"))):
-            cfg[section][name] = str((folder / value).resolve())
+            group[name] = str((folder / value).resolve())
     return cfg
 
 
@@ -99,9 +105,12 @@ def dump(cfg: dict[str, dict[str, Any]]) -> str:
         ]
         if lines:
             parts.append(f"[{section}]\n" + "\n".join(lines))
-    for item in cfg["widgets"]:
-        usual = widgets.defaults(item["kind"], item["style"])
-        lines = [f"{name} = {_toml_value(value)}" for name, value in item.items()
-                 if name in ("kind", "style", "x", "y") or value != usual[name]]
-        parts.append("[[widgets]]\n" + "\n".join(lines))
+    for section, usual_of, always in (("layers", lambda i: layers.defaults(), ("file",)), ("effects", lambda i: effects.defaults(i["kind"]), ("kind",)),
+                                      ("widgets", lambda i: widgets.defaults(i["kind"], i["style"]), ("kind", "style", "x", "y"))):
+        parts += [_block(section, item, usual_of(item), always) for item in cfg[section]]
     return "\n\n".join(parts) + "\n"
+
+
+def _block(section: str, item: dict, usual: dict, always: tuple[str, ...]) -> str:
+    lines = [f"{name} = {_toml_value(value)}" for name, value in item.items() if name in always or value != usual[name]]
+    return f"[[{section}]]\n" + "\n".join(lines)

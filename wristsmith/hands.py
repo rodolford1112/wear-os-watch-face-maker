@@ -222,10 +222,284 @@ def neon(op, length, is_hour):
     return o.finish(glow=o.accent, shadow=5)
 
 
+@style
+def dauphine(op, length, is_hour):
+    """A long faceted triangle, wide at the center."""
+    m = 10.5 if is_hour else 8.5
+    o = Bench(op, length, m)
+    o.faceted([(-20, 1.5), (9, m), (length, 0)])
+    return o.finish()
+
+
+@style
+def alpha(op, length, is_hour):
+    """A thin neck that opens into a long lozenge."""
+    m = 9.5 if is_hour else 7.5
+    o = Bench(op, length, m)
+    o.faceted([(-22, 2.6), (16, 1.8), (length * .30, m), (length, 0)])
+    return o.finish()
+
+
+@style
+def lance(op, length, is_hour):
+    """A slim shaft with a spearhead and a collar."""
+    m = 9 if is_hour else 7.5
+    o = Bench(op, length, m)
+    head = length * (.62 if is_hour else .74)
+    o.faceted([(-24, 3.4), (-14, 2), (head - 7, 2), (head - 7, 5), (head - 3, 5), (head - 3, 2), (head + 12, m), (length, 0)])
+    return o.finish()
+
+
+@style
+def spade(op, length, is_hour):
+    """The ace of spades of old pocket watches."""
+    m = 13 if is_hour else 10
+    o = Bench(op, length, m)
+    base = length - m * 2.5
+    o.faceted([(-22, 3), (0, 2.4), (base - 3, 1.8), (base - 4, m * .42), (base, m * .5)])
+    heart = [(base + m * 2.5 * v, m * float(np.sin(np.pi * v ** .55) ** .8 if 0 < v < 1 else 0)) for v in np.linspace(0, 1, 40)]
+    o.faceted(heart)
+    return o.finish()
+
+
+@style
+def louis(op, length, is_hour):
+    """Openwork scrolls, as in a castle clock."""
+    m = 12 if is_hour else 9.5
+    o = Bench(op, length, m)
+    o.faceted([(-24, 3), (0, 2.2), (length, .6)])
+    places = ((.36, .62), (.56, 1), (.74, .6)) if is_hour else ((.34, .5), (.52, .74), (.70, 1), (.84, .5))
+    for place, size in places:
+        for side in (-1, 1):
+            x, y = o.p(side * m * size * .5, length * place)
+            r = m * size * .5 * K
+            o.d.ellipse((x - r * o.ex, y - r * 1.35, x + r * o.ex, y + r * 1.35), outline=o.light if side < 0 else o.dark, width=round(2.3 * K))
+        o.disc(length * place - m * size * .9, 2.8, o.light)
+    o.faceted([(length * .88, 0), (length * .91, m * .34), (length, 0)])
+    return o.finish()
+
+
+@style
+def plongeur(op, length, is_hour):
+    """A big block for reading underwater; the minutes take the accent color."""
+    m = 10 if is_hour else 11
+    o = Bench(op, length, m)
+    neck = length * (.40 if is_hour else .34)
+    side = o.light if is_hour else o.accent
+    o.faceted([(-20, 4), (neck, 4)])
+    o.fill([(neck, 4), (neck + 9, m), (length - 9, m), (length, m * .3)], side)
+    o.fill([(neck + 6, 2.5), (neck + 12, m - 3.4), (length - 11, m - 3.4), (length - 5, m * .2)], o.lume)
+    return o.finish()
+
+
+@style
+def snowflake(op, length, is_hour):
+    """A square lozenge near the tip, from the divers of the seventies."""
+    m = 14 if is_hour else 9
+    o = Bench(op, length, m)
+    if not is_hour:
+        o.faceted([(-20, 4.6), (length - 26, 4.6), (length - 26, m), (length - 9, m), (length, 0)])
+        o.fill([(24, 2), (length - 23, 2), (length - 23, m - 2.8), (length - 10, m - 2.8), (length - 5, 0)], o.lume)
+        return o.finish()
+    middle = length - m * 1.9
+    o.faceted([(-20, 4.6), (middle - m * .68, 4.6), (middle, m), (middle + m * .68, 4.6), (length - 5, 4.6), (length, 0)])
+    o.fill([(24, 2), (middle - m * .66, 2), (middle, m - 3.8), (middle + m * .66, 2), (length - 6, 2), (length - 3, 0)], o.lume)
+    return o.finish()
+
+
+@style
+def pencil(op, length, is_hour):
+    """Straight sides, a sharp point and a colored lead."""
+    m = 7 if is_hour else 5.5
+    o = Bench(op, length, m)
+    o.faceted([(-20, m), (length - m * 2.6, m), (length, 0)])
+    o.fill([(length - m * .95, m * .37), (length, 0)], o.accent)
+    o.fill([(20, m * .34), (length - m * 3.2, m * .34)], o.lume)
+    return o.finish()
+
+
+@style
+def cutout(op, length, is_hour):
+    """Triangles cut out of the metal, like a bridge."""
+    m = 10.5 if is_hour else 8.5
+    o = Bench(op, length, m)
+    o.faceted([(-20, m * .6), (10, m), (length * .86, m * .62), (length, 0)])
+    count = 4 if is_hour else 7
+    edges = np.linspace(18, length * .84, count + 1)
+    for i, (a, b) in enumerate(zip(edges, edges[1:])):
+        side = 1 if i % 2 else -1
+        wide = (m * (1 - .38 * a / (length * .86)) - 2.4) * side
+        o.polygon([(-wide, a + 2), (wide, a + 2), (-wide * .9, b - 1)], (0, 0, 0, 0))
+    return o.finish()
+
+
+@style
+def obelisk(op, length, is_hour):
+    """A tapering pillar with a pyramid on top."""
+    m = 9.5 if is_hour else 7.5
+    o = Bench(op, length, m)
+    top = length - m * 1.7
+    o.faceted([(-18, m * .8), (0, m), (top, m * .62)])
+    o.faceted([(top + 1.5, 0), (top + 1.5, m * .62), (length, 0)])
+    o.fill([(22, .9), (top - 5, .9)], o.accent)
+    return o.finish()
+
+
+@style
+def ladder(op, length, is_hour):
+    """Two rails joined by rungs."""
+    m = 9 if is_hour else 7.5
+    o = Bench(op, length, m)
+    o.faceted([(-20, m), (length - m, m), (length, 0)])
+    count = 5 if is_hour else 9
+    edges = np.linspace(16, length - m - 1, count + 1)
+    for a, b in zip(edges, edges[1:]):
+        o.fill([(a + 1.3, m - 2.7), (b - 1.3, m - 2.7)], (0, 0, 0, 0))
+    return o.finish()
+
+
+@style
+def hourglass(op, length, is_hour):
+    """Narrow in the middle, as the name says."""
+    m = 10 if is_hour else 8
+    o = Bench(op, length, m)
+    waist, end = length * .50, length * .90
+    curve = [(12 + (end - 12) * v, m * (.24 + .76 * abs(2 * v - 1) ** 1.5)) for v in np.linspace(0, 1, 36)]
+    o.faceted([(-20, m * .5), *[(float(r), float(w)) for r, w in curve], (length, 0)])
+    o.fill([(waist + (end - waist) * .30, 0), (end - 2, m * .66), (length - 7, 0)], o.lume)
+    return o.finish()
+
+
+@style
+def lightning(op, length, is_hour):
+    """A bolt that zigzags to the edge."""
+    m = 11 if is_hour else 9
+    o = Bench(op, length, m)
+    o.faceted([(-20, 3), (10, 3)])
+    a, b = length * .44, length * .66
+    left = [(-3.4, 0), (-m, a), (-1, a - 5), (-m * .72, b), (-.6, b - 6), (0, length)]
+    right = [(m * .72, b - 13), (1.4, b - 8), (m, a - 15), (3.4, a - 9), (3.4, 0)]
+    o.polygon(left + right, o.dark)
+    o.polygon(left + [(-1.2, b - 9), (0, a), (0, 0)], o.light)
+    return o.finish()
+
+
+@style
+def crescent(op, length, is_hour):
+    """A stem that ends in a crescent moon with a star."""
+    radius = 13 if is_hour else 10.5
+    center = length - radius * 1.2
+    o = Bench(op, length, radius)
+    o.faceted([(-24, 3), (0, 2.4), (center - radius + 1, 1.7)])
+    o.disc(center, radius, o.light)
+    o.disc(center + radius * .42, radius * .78, (0, 0, 0, 0))
+    points = [(radius * .36 * (1 if i % 2 == 0 else .42) * float(np.sin(np.pi * i / 5)),
+               center + radius * .55 + radius * .36 * (1 if i % 2 == 0 else .42) * float(np.cos(np.pi * i / 5))) for i in range(10)]
+    o.polygon(points, o.accent)
+    return o.finish()
+
+
+@style
+def pixel(op, length, is_hour):
+    """Steps of square pixels."""
+    step = 4.2 if is_hour else 3.6
+    o = Bench(op, length, step * 2.5)
+    rows = int(length // step)
+    for i in range(-4, rows):
+        wide = 2.5 if i < rows * .72 else 1.5 if i < rows * .90 else .5
+        o.fill([(i * step, wide * step), ((i + 1) * step + .1, wide * step)], o.dark)
+        o.fill([(i * step, max(wide - 1, .5) * step), ((i + 1) * step + .1, max(wide - 1, .5) * step)], o.light if i % 6 else o.accent)
+    return o.finish()
+
+
+@style
+def wave(op, length, is_hour):
+    """A ribbon that sways to the tip."""
+    m = 9.5 if is_hour else 8
+    o = Bench(op, length, m)
+    t = np.linspace(0, 1, 90)
+    sway = np.sin(t * np.pi * (3 if is_hour else 5)) * m * .55 * np.sin(np.pi * np.clip(t * 1.02, 0, 1)) ** .5
+    half = (m * .44) * (1 - t ** 6) + .3
+    r = -20 + (length + 20) * t
+    middle = list(zip(sway, r))
+    o.polygon([*zip(sway - half, r), *reversed(middle)], o.light)
+    o.polygon([*middle, *reversed(list(zip(sway + half, r)))], o.dark)
+    return o.finish()
+
+
+@style
+def circuit(op, length, is_hour):
+    """Tracks and nodes of a circuit board."""
+    m = 10 if is_hour else 8.5
+    o = Bench(op, length, m)
+    o.fill([(-20, 2.2), (length - 7, 2.2)], o.light)
+    for i, place in enumerate(np.linspace(.26, .78, 3 if is_hour else 5)):
+        side, r = 1 if i % 2 else -1, length * float(place)
+        o.polygon([(0, r - 1.6), (side * (m - 3), r + m - 5), (side * (m - 3), r + m - 1), (0, r + 2.6)], o.light)
+        x, y = o.p(side * (m - 3), r + m)
+        for radius, color in ((3.6, o.light), (1.9, o.lume)):
+            o.d.ellipse([x - radius * K, y - radius * K, x + radius * K, y + radius * K], fill=color)
+    o.disc(length - 6, 6, o.accent, 2.6)
+    return o.finish()
+
+
+@style
+def feather(op, length, is_hour):
+    """A quill, with its barbs."""
+    m = 11 if is_hour else 9
+    o = Bench(op, length, m)
+    start = length * .28
+    t = np.linspace(0, 1, 50)
+    body = [(float(start + (length - start) * v), float(m * np.sin(np.pi * v ** .72) ** .75) if 0 < v < 1 else 0.0) for v in t]
+    o.faceted(body)
+    for i, place in enumerate(np.linspace(.12, .86, 7 if is_hour else 11)):
+        r, side = start + (length - start) * float(place), 1 if i % 2 else -1
+        o.polygon([(side * .8, r), (side * (m + 1), r + m * .75), (side * (m + 1), r + m * .75 + 2.2)], (0, 0, 0, 0))
+    o.fill([(-24, 2.2), (start, 1.6), (length - 3, .6)], o.lume)
+    return o.finish()
+
+
+@style
+def beads(op, length, is_hour):
+    """A string of pearls that shrink towards the tip."""
+    m = 7.5 if is_hour else 6
+    o = Bench(op, length, m)
+    o.fill([(-20, 1.4), (length - 3, .9)], o.dark)
+    r, i = 20.0, 0
+    while r < length - 3:
+        radius = m * (1 - .55 * r / length)
+        o.disc(r, radius, o.dark)
+        x, y = o.p(-radius * .18, r + radius * .18)
+        q = radius * .74 * K
+        o.d.ellipse([x - q, y - q, x + q, y + q], fill=o.accent if i % 4 == 3 else o.light)
+        r, i = r + radius * 2.05, i + 1
+    return o.finish()
+
+
+@style
+def trident(op, length, is_hour):
+    """Three prongs at the tip."""
+    m = 12 if is_hour else 9.5
+    o = Bench(op, length, m)
+    fork = length - m * 2.6
+    o.faceted([(-22, 3.4), (fork, 2.4)])
+    o.faceted([(fork, 0), (fork, m), (fork + 4, m)])
+    for x, tip in ((0, length), (-(m - 1.6), length - m * .7), (m - 1.6, length - m * .7)):
+        o.polygon([(x - 1.6, fork), (x - 1.6, tip - 10), (x - 3.4, tip - 10), (x, tip), (x, fork)], o.light)
+        o.polygon([(x + 1.6, fork), (x + 1.6, tip - 10), (x + 3.4, tip - 10), (x, tip), (x, fork)], o.dark)
+    return o.finish()
+
+
 def _second_hand(op, design):
     o = Bench(op, SECOND, 14, 54)
     color = o.accent
-    o.fill([(-28 if design == "crosshair" else -40, 1.8), (0, 1.7), (SECOND, .8)], color)
+    if design == "needle":
+        o.fill([(-14, 1.5), (0, 1.5), (SECOND, .5)], color)
+        return o.finish(glow=o.accent if op["style"] == "neon" else None, shadow=2.0)
+    if design == "moon":  # cut before drawing the stem
+        o.disc(-37, 10, color)
+        o.disc(-32, 8, (0, 0, 0, 0))
+    o.fill([(-28 if design in ("crosshair", "moon", "star") else -40, 1.8), (0, 1.7), (SECOND, .8)], color)
     if design == "crosshair":
         o.disc(-38, 11, color, 8.4)
         x, y = o.p(0, -38)
@@ -238,6 +512,20 @@ def _second_hand(op, design):
     elif design == "arrow":
         base = SECOND - 26
         o.fill([(base - 4, 8), (base, 8), (SECOND, 0)], color)
+    elif design == "paddle":
+        o.fill([(-52, 4.5), (-22, 4.5)], color)
+        o.fill([(SECOND * .60, 4.5), (SECOND * .78, 4.5)], color)
+        o.fill([(SECOND * .60 + 2.5, 2.4), (SECOND * .78 - 2.5, 2.4)], o.lume)
+    elif design == "ring":
+        o.disc(SECOND * .72, 9, color)
+        o.disc(SECOND * .72, 6.4, (0, 0, 0, 0))
+        o.disc(-40, 7, color)
+        o.disc(-40, 4.4, (0, 0, 0, 0))
+    elif design == "star":
+        o.polygon([(11 * (1 if i % 2 == 0 else .42) * float(np.sin(np.pi * i / 5)),
+                    -38 + 11 * (1 if i % 2 == 0 else .42) * float(np.cos(np.pi * i / 5))) for i in range(10)], color)
+    elif design == "moon":
+        pass
     else:
         o.disc(-38, 6, color)
     return o.finish(glow=o.accent if op["style"] == "neon" else None, shadow=2.0)

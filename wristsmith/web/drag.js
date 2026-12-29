@@ -6,14 +6,14 @@ let grabbed = null, hovered = '', guides = [];
 
 function place(id) {
   const [part, key] = id.split('.');
-  if (part === 'widgets') return cfg.widgets[key] && [cfg.widgets[key].x, cfg.widgets[key].y];
+  if (LISTS.includes(part)) return cfg[part][key] && [cfg[part][key].x, cfg[part][key].y];
   if (part === 'numerals') return cfg.numerals.positions[key] || dial.d?.boxes[id]?.slice(0, 2);
   return [cfg[part].x, cfg[part].y];
 }
 
 function limits(id) {
   const [part] = id.split('.');
-  if (part === 'widgets' || part === 'numerals') return [0, SCREEN];
+  if (LISTS.includes(part) || part === 'numerals') return [0, SCREEN];
   const o = schema[part].find(o => o.name === 'x');
   return [o.low, o.high];
 }
@@ -23,39 +23,58 @@ function put(id, x, y) {
   x = Math.round(clamp(x, low, high));
   y = Math.round(clamp(y, low, high));
   if (part === 'numerals') cfg.numerals.positions[key] = [x, y];
-  else Object.assign(part === 'widgets' ? cfg.widgets[key] : cfg[part], { x, y });
+  else Object.assign(LISTS.includes(part) ? cfg[part][key] : cfg[part], { x, y });
 }
 
-const sizeOwner = id => id.startsWith('widgets.') ? cfg.widgets[id.split('.')[1]] : ['art', 'time'].includes(id) ? cfg[id] : null;
+function sizeOwner(id) {
+  const [part, key] = id.split('.');
+  return part === 'widgets' || part === 'layers' ? cfg[part][key] : ['art', 'time'].includes(id) ? cfg[id] : null;
+}
+
+// these are painted into the picture, so only the server can show them in their new place
+const isPainted = id => id === 'art' || id.startsWith('numerals.') || (id.startsWith('layers.') && !floats(cfg.layers[id.split('.')[1]]));
 
 function positions() {
-  const all = {};
-  for (const id of ['art', 'time', 'info', ...cfg.widgets.map((_, i) => `widgets.${i}`), ...Object.keys(cfg.numerals.positions).map(h => `numerals.${h}`)]) all[id] = place(id);
+  const all = { counts: LISTS.map(l => cfg[l].length), sizes: {} };
+  for (const id of ['art', 'time', 'info', ...LISTS.flatMap(l => cfg[l].map((_, i) => `${l}.${i}`)), ...Object.keys(cfg.numerals.positions).map(h => `numerals.${h}`)]) {
+    all[id] = place(id);
+    all.sizes[id] = sizeOwner(id)?.size;
+  }
   return structuredClone(all);
 }
 
 function moved(id) {
   const now = place(id), before = drawn[id] || (id.startsWith('numerals.') && dial.d?.boxes[id]);
-  if (!now || !before || (id.startsWith('widgets.') && dial.d.widgets.length !== cfg.widgets.length)) return [0, 0];
+  const list = LISTS.indexOf(id.split('.')[0]);
+  if (!now || !before || (list >= 0 && drawn.counts?.[list] !== cfg[LISTS[list]].length)) return [0, 0];
   return [now[0] - before[0], now[1] - before[1]];
 }
 dial.offset = moved;
 
+// how much bigger a part is now than when it was drawn
+function grown(id) {
+  const list = LISTS.indexOf(id.split('.')[0]), before = drawn.sizes?.[id], now = place(id) && sizeOwner(id)?.size;
+  return !now || !before || (list >= 0 && drawn.counts[list] !== cfg[LISTS[list]].length) ? 1 : now / before;
+}
+dial.zoom = grown;
+
 function box(id) {
   const b = dial.d?.boxes[id];
-  if (!b || (id.startsWith('widgets.') && !cfg.widgets[id.split('.')[1]])) return null;
-  const [dx, dy] = moved(id);
-  return { x: b[0] + dx, y: b[1] + dy, w: b[2], h: b[3] };
+  if (!b || !place(id)) return null;
+  const [dx, dy] = moved(id), zoom = grown(id);
+  return { x: b[0] + dx, y: b[1] + dy, w: b[2] * zoom, h: b[3] * zoom };
 }
 
 const corner = b => [clamp(b.x + b.w / 2, HANDLE, SCREEN - HANDLE), clamp(b.y + b.h / 2, HANDLE, SCREEN - HANDLE)];
 
 function under(x, y) {
-  const layers = ['widgets', 'time', 'info', 'numerals', 'art'];
+  const order = ['widgets', 'time', 'info', 'numerals', 'layers', 'art', 'effects'];
+  // what is already chosen wins over the big parts, so a glow behind the artwork can be moved too
+  const rank = id => id === selected ? 3.5 : order.indexOf(id.split('.')[0]);
   return Object.keys(dial.d?.boxes || {}).filter(id => {
-    const b = box(id), room = id === 'art' ? 0 : 5;
+    const b = box(id), room = rank(id) > 3 ? 0 : 5;
     return b && Math.abs(x - b.x) <= b.w / 2 + room && Math.abs(y - b.y) <= b.h / 2 + room;
-  }).sort((a, b) => layers.indexOf(a.split('.')[0]) - layers.indexOf(b.split('.')[0]) || (+b.split('.')[1] || 0) - (+a.split('.')[1] || 0))[0] || '';
+  }).sort((a, b) => rank(a) - rank(b) || (+b.split('.')[1] || 0) - (+a.split('.')[1] || 0))[0] || '';
 }
 
 function point(e) {
@@ -71,7 +90,7 @@ function onCorner(x, y) {
 // lines up with the middle of the screen and with the other parts
 function snap(id, x, y) {
   guides = [];
-  const shift = id === 'art' ? HALF : 0, others = Object.keys(dial.d.boxes).filter(o => o !== id && o !== 'art').map(box).filter(Boolean);
+  const shift = id === 'art' ? HALF : 0, others = Object.keys(dial.d.boxes).filter(o => o !== id && o !== 'art' && !o.startsWith('effects.')).map(box).filter(Boolean);
   const near = (v, options) => options.find(o => Math.abs(o - v) < 5);
   const nx = near(x + shift, [HALF, ...others.map(b => b.x)]), ny = near(y + shift, [HALF, ...others.map(b => b.y)]);
   if (nx !== undefined) { x = nx - shift; guides.push(['x', nx]); }
@@ -84,7 +103,7 @@ function choose(id) {
   if (id) section = id.split('.')[0];
   buildSections();
   buildPanel();
-  if (id.startsWith('widgets.')) $('panel').scrollTop = 0;
+  if (LISTS.includes(section)) $('panel').scrollTop = 0;
 }
 
 screenCanvas.addEventListener('pointerdown', e => {
@@ -118,9 +137,20 @@ screenCanvas.addEventListener('pointermove', e => {
     const free = [g.start[0] + x - g.x, g.start[1] + y - g.y];
     guides = [];
     put(g.id, ...(e.altKey ? free : snap(g.id, ...free)));
-    if (g.id === 'art' || g.id.startsWith('numerals.')) redraw();  // these are painted into the picture
+    if (isPainted(g.id)) redraw();
   }
+  follow(g.id);
 });
+
+// the numbers in the panel go along with the hand
+function follow(id) {
+  if (id.startsWith('numerals.')) return;
+  const [x, y] = place(id);
+  for (const [name, value] of Object.entries({ x, y, size: sizeOwner(id)?.size })) {
+    const slider = $(`c-${name}`);
+    if (slider && value !== undefined) slider.value = slider.closest('.field').querySelector('input[type=number]').value = value;
+  }
+}
 
 function release() {
   if (grabbed?.moving) { buildPanel(); redraw(true); }
@@ -167,42 +197,90 @@ function drawMarks() {
   x.restore();
 }
 
-// ---- adding and removing widgets ----
+// ---- adding and removing ----
 
-function addWidget(item) {
-  if (cfg.widgets.length >= kinds.limit) return say(t('There is no room for more widgets.'), true);
+function fits(list, extra) {
+  const most = { layers: layerInfo, effects: effectKinds, widgets: kinds }[list].limit;
+  if (cfg[list].length + extra <= most) return true;
+  say(t('There is no room for more. Remove one first.'), true);
+  return false;
+}
+
+function addItem(list, item) {
+  if (!fits(list, 1)) return;
   remember(`add ${performance.now()}`);
-  cfg.widgets.push(structuredClone(item));
+  cfg[list].push(structuredClone(item));
   changed = true;
-  choose(`widgets.${cfg.widgets.length - 1}`);
+  choose(`${list}.${cfg[list].length - 1}`);
   redraw(true);
 }
 
-function addKind(name, at) {
+async function addPictures(files) {
+  if (!fits('layers', files.length)) return;
+  try {
+    for (const file of files) {
+      const answer = await ask('/api/art?name=' + encodeURIComponent(file.name), file);
+      // the first one is the scenery and the others stand in front of it
+      const first = !cfg.layers.length && !cfg.art.file && files.length > 1;
+      addItem('layers', { ...layerInfo.defaults, file: answer.file, ...(first ? { size: 540, depth: -14, shadow: 0 } : { depth: 14 + 6 * cfg.layers.length }) });
+    }
+  } catch (e) { say(e.message, true); }
+}
+
+function floatArtwork() {
+  if (!fits('layers', 1)) return;
+  remember(`add ${performance.now()}`);
+  const { art } = cfg, same = ['file', 'size', 'crop', 'remove_background', 'tolerance', 'brightness', 'contrast', 'saturation', 'shadow'];
+  cfg.layers.push({ ...layerInfo.defaults, ...Object.fromEntries(same.map(name => [name, art[name]])), x: HALF + art.x, y: HALF + art.y, depth: 20 });
+  Object.assign(art, { file: '', x: 0, y: 0 });
+  changed = true;
+  choose(`layers.${cfg.layers.length - 1}`);
+  redraw(true);
+}
+
+function reorder(list, number, step) {
+  remember(`order ${performance.now()}`);
+  const [item] = cfg[list].splice(number, 1);
+  cfg[list].splice(number + step, 0, item);
+  changed = true;
+  drawn = {};  // the numbers changed owner; wait for the next drawing
+  epoch++;
+  choose(`${list}.${number + step}`);
+  redraw(true);
+}
+
+function addKind(list, name, at) {
+  if (list === 'effects') {
+    const item = { ...effectKinds.kinds[name].defaults };
+    if (at && effectKinds.kinds[name].uses.includes('x')) [item.x, item.y] = at.map(Math.round);
+    return addItem(list, item);
+  }
   const free = [[240, 120], [128, 240], [352, 240], [240, 352], [160, 150], [320, 150], [160, 330], [320, 330], [240, 240]];
   const [x, y] = at || free.find(p => !cfg.widgets.some(w => Math.hypot(w.x - p[0], w.y - p[1]) < 50)) || [240, 240];
   const kind = kinds.kinds[name];
-  addWidget({ ...kind.defaults[kind.styles[0]], x: Math.round(x), y: Math.round(y) });
+  addItem('widgets', { ...kind.defaults[kind.styles[0]], x: Math.round(x), y: Math.round(y) });
 }
 
-function addSet(items) {
-  if (cfg.widgets.length + items.length > kinds.limit) return say(t('There is no room for more widgets.'), true);
+function addSet(list, items) {
+  if (!fits(list, items.length)) return;
   remember(`add ${performance.now()}`);
-  cfg.widgets.push(...structuredClone(items));
-  cfg.info.date = cfg.info.battery = cfg.info.steps = false;  // the set takes its place
+  cfg[list].push(...structuredClone(items));
+  if (list === 'widgets') cfg.info.date = cfg.info.battery = cfg.info.steps = false;  // the set takes its place
   changed = true;
   choose('');
   redraw(true);
 }
 
-function removeWidget(number) {
+function removeItem(list, number) {
   remember(`remove ${performance.now()}`);
-  cfg.widgets.splice(number, 1);
-  if (dial.d) {  // disappears at once, before the server answers
+  cfg[list].splice(number, 1);
+  epoch++;
+  if (dial.d && list === 'widgets') {  // disappears at once, before the server answers
     dial.d.widgets.splice(number, 1);
     delete dial.d.boxes[`widgets.${number}`];
     for (let i = number; i < cfg.widgets.length; i++) { dial.d.boxes[`widgets.${i}`] = dial.d.boxes[`widgets.${i + 1}`]; drawn[`widgets.${i}`] = drawn[`widgets.${i + 1}`]; }
     delete dial.d.boxes[`widgets.${cfg.widgets.length}`];
+    if (drawn.counts) drawn.counts[LISTS.indexOf('widgets')]--;
   }
   hovered = '';
   changed = true;
@@ -210,7 +288,7 @@ function removeWidget(number) {
   redraw(true);
 }
 
-function dragFromPanel(button, name) {
+function dragFromPanel(button, add) {
   let start = null, ghost = null;
   const stop = () => { ghost?.remove(); start = ghost = null; };
   button.addEventListener('pointerdown', e => {
@@ -231,11 +309,11 @@ function dragFromPanel(button, name) {
     const dragged = !!ghost, [x, y] = point(e);
     stop();
     button.dataset.dragged = dragged ? '1' : '';
-    if (dragged && Math.hypot(x - HALF, y - HALF) <= HALF) addKind(name, [x, y]);
+    if (dragged && Math.hypot(x - HALF, y - HALF) <= HALF) add([x, y]);
   });
   button.addEventListener('pointercancel', stop);
   button.onclick = () => {
-    if (!button.dataset.dragged) addKind(name);
+    if (!button.dataset.dragged) add();
     button.dataset.dragged = '';
   };
 }
@@ -249,8 +327,9 @@ addEventListener('drop', async e => {
   if (!holdsFile(e)) return;
   e.preventDefault();
   document.querySelector('main').classList.remove('dropping');
-  const file = e.dataTransfer.files[0];
+  const files = [...e.dataTransfer.files], [file] = files;
   if (!file) return;
+  if (section === 'layers' || files.length > 1) return addPictures(files);
   try {
     const answer = await ask('/api/art?name=' + encodeURIComponent(file.name), file);
     remember(`art ${performance.now()}`);
@@ -296,7 +375,9 @@ function travel(from, to) {
   cfg = JSON.parse(from.pop());
   lastKey = '';
   changed = true;
-  if (!cfg.widgets[widgetNumber()]) selected = '';
+  if (LISTS.includes(section) && !target()) selected = '';
+  drawn = {};
+  epoch++;
   hovered = '';
   historyButtons();
   buildPanel();
@@ -322,9 +403,9 @@ addEventListener('keydown', e => {
     changed = true;
     buildPanel();
     redraw();
-  } else if ((key === 'delete' || key === 'backspace') && widgetNumber() >= 0) {
+  } else if ((key === 'delete' || key === 'backspace') && LISTS.includes(section) && target()) {
     e.preventDefault();
-    removeWidget(widgetNumber());
+    removeItem(section, itemNumber(section));
     screenCanvas.focus({ preventScroll: true });
   } else if (key === 'escape') choose('');
 });

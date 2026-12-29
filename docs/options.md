@@ -32,12 +32,12 @@ The screen is 480 × 480 and its center is at (240, 240).
 
 | Option | Default | Values | What it does |
 |---|---|---|---|
-| `style` | `sunburst` | `sunburst`, `solid`, `gradient`, `vinyl`, `guilloche`, `carbon`, `honeycomb`, `dots`, `stars`, `image` | Background design. |
+| `style` | `sunburst` | `sunburst`, `solid`, `gradient`, `vinyl`, `guilloche`, `carbon`, `honeycomb`, `dots`, `stars`, `brushed`, `clous`, `geneva`, `waves`, `marble`, `nebula`, `topographic`, `mosaic`, `sunset`, `wood`, `image` | Background design. |
 | `color` | `#ffdb99` | `#rrggbb` | Main background color. |
 | `color2` | `#14161f` | `#rrggbb` | Second color, for the designs that use two. |
 | `image` |  | path | Background picture, when the style is "image". |
 | `brightness` | `1.0` | 0.1 to 2.5 | Light of the background. |
-| `ticks` | `lines` | `none`, `lines`, `hours`, `dots`, `railroad` | Minute marks around the screen. |
+| `ticks` | `lines` | `none`, `lines`, `hours`, `dots`, `railroad`, `diver`, `numbers`, `sector`, `triangles`, `segments` | Minute marks around the screen. |
 | `tick_color` | `#ffd678` | `#rrggbb` | Color of the marks. |
 
 ## `[light]`
@@ -79,12 +79,12 @@ The screen is 480 × 480 and its center is at (240, 240).
 
 | Option | Default | Values | What it does |
 |---|---|---|---|
-| `style` | `classic` | `classic`, `baton`, `blade`, `sword`, `leaf`, `cathedral`, `skeleton`, `breguet`, `arrow`, `mercedes`, `syringe`, `neon` | Design of the hands. |
+| `style` | `classic` | `classic`, `baton`, `blade`, `sword`, `leaf`, `cathedral`, `skeleton`, `breguet`, `arrow`, `mercedes`, `syringe`, `neon`, `dauphine`, `alpha`, `lance`, `spade`, `louis`, `plongeur`, `snowflake`, `pencil`, `cutout`, `obelisk`, `ladder`, `hourglass`, `lightning`, `crescent`, `pixel`, `wave`, `circuit`, `feather`, `beads`, `trident` | Design of the hands. |
 | `color` | `#eef1f6` | `#rrggbb` | Color of the light side. |
 | `color2` | `#8e96a6` | `#rrggbb` | Color of the dark side. |
 | `lume` | `#ffffff` | `#rrggbb` | Color of the luminous filling. |
 | `accent` | `#e12d23` | `#rrggbb` | Color of the second hand and the center. |
-| `seconds` | `thin` | `none`, `thin`, `crosshair`, `lollipop`, `arrow` | Design of the second hand. |
+| `seconds` | `thin` | `none`, `thin`, `crosshair`, `lollipop`, `arrow`, `needle`, `paddle`, `ring`, `star`, `moon` | Design of the second hand. |
 | `length` | `1.0` | 0.6 to 1.2 | Length of the hands. |
 | `width` | `1.0` | 0.5 to 2 | Width of the hands. |
 
@@ -130,6 +130,103 @@ The screen is 480 × 480 and its center is at (240, 240).
 | `art` | `0.22` | 0 to 1 | Brightness of the artwork on the always-on screen. |
 | `time` | `0.65` | 0.1 to 1 | Brightness of the time on the always-on screen. |
 | `widgets` | `0.35` | 0 to 1 | Brightness of the widgets on the always-on screen. |
+
+## Layers
+
+Extra pictures, up to 6, each under its own `[[layers]]` line. The first ones stay below the last ones:
+
+```toml
+[[layers]]
+file = "art/city.webp"
+size = 520
+depth = -14
+
+[[layers]]
+file = "art/hero.webp"
+size = 360
+depth = 22
+```
+
+With opposite depths, the picture in front separates from the one behind when you move your wrist.
+
+## `[[layers]]`
+
+| Option | Default | Values | What it does |
+|---|---|---|---|
+| `file` |  | path | Picture of this layer (PNG, WebP or JPG). |
+| `place` | `float` | `float`, `background`, `artwork`, `top` | float: above the artwork, free to move. background: painted behind the artwork. artwork: painted on it. top: above the hands. |
+| `x` | `240` | 0 to 480 | Horizontal center. |
+| `y` | `240` | 0 to 480 | Vertical center. |
+| `size` | `240` | 16 to 960 | Longest side of the picture, in pixels. |
+| `angle` | `0` | -180 to 180 | Turns the picture, in degrees. |
+| `motion` | `tilt` | `still`, `tilt`, `turn`, `spin`, `spin_back`, `swing`, `pulse`, `hover` | How a floating layer moves. tilt and turn follow your wrist; the others move by themselves. |
+| `depth` | `14` | -80 to 80 | How far it moves. Negative goes the other way, as if it were further away. |
+| `speed` | `1.0` | 0.25 to 5 | Speed of the movements that do not follow the wrist. |
+| `light` | `true` | `true`, `false` | The soft light also falls on this layer. |
+| `opacity` | `1.0` | 0.05 to 1 | Opacity of the layer. |
+| `shadow` | `0.6` | 0 to 1 | Shadow under the layer. |
+| `crop` | `none` | `none`, `circle` | Cuts the artwork to a circle. |
+| `remove_background` | `false` | `true`, `false` | Erases a plain backdrop, based on the color of the image corners. |
+| `tolerance` | `12` | 1 to 120 | How much the backdrop color may vary while being erased. |
+| `brightness` | `1.0` | 0.2 to 2.5 | Multiplies the light without blowing out the highlights. |
+| `contrast` | `1.0` | 0.3 to 2.5 | Contrast of the artwork. |
+| `saturation` | `1.0` | 0 to 2.5 | Color intensity. 0 is black and white. |
+
+## Effects
+
+Up to 5 at once, each under its own `[[effects]]` line:
+
+```toml
+[[effects]]
+kind = "glare"
+place = "over"
+opacity = 0.4
+```
+
+| Kind | What it looks like | Options it uses |
+|---|---|---|
+| `glare` | Two bands of light crossing the glass. | `color`, `size`, `angle` |
+| `window` | A window reflected on a domed crystal. | `color`, `size`, `x`, `y` |
+| `sheen` | The bow tie of light on polished metal. | `color`, `size` |
+| `rim` | A gleam that runs along the edge of the screen. | `color`, `size` |
+| `flare` | The ghosts of a bright light inside a lens. | `color`, `size` |
+| `glow` | A pool of colored light. | `color`, `size`, `x`, `y` |
+| `prism` | A rainbow, as a bevel throws on a table. | `size`, `angle` |
+| `oil` | The colors of oil on water, turning with the wrist. | `size` |
+| `glitter` | Flakes that flash when they face you. | `color`, `size` |
+| `shine` | A band of light that sweeps by now and then. | `color`, `size`, `angle`, `speed` |
+| `pulse` | A glow that breathes. | `color`, `size`, `x`, `y`, `speed` |
+| `aurora` | Curtains of light in the polar sky. | `color`, `size`, `speed` |
+| `radar` | A beam that sweeps around, with its rings. | `color`, `size`, `x`, `y`, `speed` |
+| `snow` | Flakes at two distances; the wrist is the wind. | `color`, `size`, `speed` |
+| `rain` | Streaks falling fast. | `color`, `size`, `speed` |
+| `embers` | Sparks rising from a fire. | `color`, `size`, `speed` |
+| `bubbles` | Bubbles going up. | `color`, `size`, `speed` |
+| `twinkle` | Stars that come and go. | `color`, `size`, `speed` |
+| `fog` | Mist drifting across the dial. | `color`, `size`, `speed` |
+| `fireflies` | Little lights wandering in the dark. | `color`, `size`, `speed` |
+| `matrix` | Columns of falling code. | `color`, `size`, `speed` |
+| `scanlines` | An old television, with its rolling band. | `color`, `size`, `speed` |
+| `storm` | Lightning strikes from time to time. | `color`, `size`, `speed` |
+| `vignette` | Darkens the edge, so the eye goes to the center. | `color`, `size` |
+
+All of them use `on`, `place` and `opacity`. The colors and the strength start with different values depending on the kind.
+The more things move, the more battery the watch uses. Effects rest while the always-on screen is showing.
+
+## `[[effects]]`
+
+| Option | Default | Values | What it does |
+|---|---|---|---|
+| `kind` | `glare` | `glare`, `window`, `sheen`, `rim`, `flare`, `glow`, `prism`, `oil`, `glitter`, `shine`, `pulse`, `aurora`, `radar`, `snow`, `rain`, `embers`, `bubbles`, `twinkle`, `fog`, `fireflies`, `matrix`, `scanlines`, `storm`, `vignette` | What the effect is. |
+| `on` | `everything` | `everything`, `artwork`, `background` | Where it shows. The artwork is the main picture, or the floating layer on top if there is one. |
+| `place` | `under` | `under`, `over` | Under or over the hands and the digital time. |
+| `color` | `#ffffff` | `#rrggbb` | Color of the effect. |
+| `opacity` | `0.5` | 0.05 to 1 | Strength of the effect. |
+| `size` | `1.0` | 0.4 to 2 | Size of its shapes. |
+| `speed` | `1.0` | 0.25 to 4 | Speed, for the effects that move by themselves. |
+| `angle` | `0` | -90 to 90 | Slant of the band of light, in degrees. |
+| `x` | `240` | 0 to 480 | Horizontal center. |
+| `y` | `240` | 0 to 480 | Vertical center. |
 
 ## Widgets
 
